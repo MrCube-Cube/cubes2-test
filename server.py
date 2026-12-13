@@ -83,7 +83,7 @@ async def handle_player_message(ws, data):
     elif mtype == "respawn":
         p["hp"] = p["maxHp"]
         p["x"], p["y"], p["z"] = 0.0, 18.0, 0.0
-        await broadcast({"type": "player_update", "player": p})
+        await broadcast({"type": "player_update", "player": p, "respawned": True})
     elif mtype == "move":
         p.update({"x": float(data.get("x", p["x"])), "y": float(data.get("y", p["y"])), "z": float(data.get("z", p["z"])), "yaw": float(data.get("yaw", p["yaw"])), "pitch": float(data.get("pitch", p["pitch"]))})
         await broadcast({"type": "player_move", "id": pid, "x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"], "pitch": p["pitch"], "flying": bool(data.get("flying")), "holdingSword": bool(data.get("holdingSword")), "swing": bool(data.get("swing"))}, exclude=ws)
@@ -117,7 +117,7 @@ async def handle_player_message(ws, data):
         if not b:
             return
         if b["type"] in ("seat", "seat2"):
-            vehicles[pid] = {"seat": (bx, by, bz), "dx": 0, "dy": 0, "dz": 0, "prog": 0.0}
+            vehicles[pid] = {"seat": (bx, by, bz), "dx": 0, "dy": 0, "dz": 0, "turn": 0, "prog": 0.0}
             await ws.send_str(json.dumps({"type": "driving", "active": True, "seat": [bx, by, bz]}))
         elif b["type"] == "lift":
             ek = key_str(bx, by, bz)
@@ -126,10 +126,9 @@ async def handle_player_message(ws, data):
         elif b["type"] == "bearing":
             bk = key_str(bx, by, bz)
             if bk in bearings:
-                bearings.pop(bk, None)
-                await broadcast({"type": "bearings", "list": []})
+                bearings[bk]["active"] = not bearings[bk].get("active", True)
             else:
-                bearings[bk] = {"angle": 0.0}
+                bearings[bk] = {"angle": 0.0, "active": True}
         elif b["type"] == "magnet":
             mk = key_str(bx, by, bz)
             cur = magnets.get(mk)
@@ -151,6 +150,7 @@ async def handle_player_message(ws, data):
         vehicles[pid]["dx"] = max(-1, min(1, int(data.get("dx", 0))))
         vehicles[pid]["dy"] = max(-1, min(1, int(data.get("dy", 0))))
         vehicles[pid]["dz"] = max(-1, min(1, int(data.get("dz", 0))))
+        vehicles[pid]["turn"] = max(-1, min(1, int(data.get("turn", 0))))
     elif mtype == "spawn_mob":
         spawn_mob(data.get("mob", "blaze2"), data["x"], data["y"], data["z"])
         await broadcast({"type": "mobs", "mobs": mobs, "fireballs": fireballs})
@@ -166,10 +166,12 @@ async def handle_player_message(ws, data):
         for op in list(players.values()):
             if op["id"] != pid and math.dist((tx, ty, tz), (op["x"], op["y"] + 0.9, op["z"])) < 3.0:
                 op["hp"] = max(0, op["hp"] - dmg)
+                resp = False
                 if op["hp"] == 0:
                     op["hp"] = op["maxHp"]
                     op["x"], op["y"], op["z"] = 0.0, 18.0, 0.0
-                await broadcast({"type": "player_update", "player": op})
+                    resp = True
+                await broadcast({"type": "player_update", "player": op, "respawned": resp})
     elif mtype == "chat":
         txt = str(data.get("text", "")).strip()[:200]
         if txt:
