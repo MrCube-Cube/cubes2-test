@@ -40,21 +40,23 @@ async def step_mobs(dt, players, broadcast):
                 continue
 
             if m["type"] in ("blaze", "blaze2"):
-                ground_y = m["y"]
-                for gy in range(int(m["y"]) + 3, int(m["y"]) - 18, -1):
+                floor_y = nearest_p["y"]
+                for gy in range(int(nearest_p["y"]) + 1, int(nearest_p["y"]) - 12, -1):
                     if is_solid_mob(m["x"], gy, m["z"]):
-                        ground_y = gy + 2.5
+                        floor_y = float(gy) + 1.0
                         break
-                target_y = max(ground_y, nearest_p["y"] + 2.2)
-                m["y"] += (target_y - m["y"]) * 3.0 * dt
-                if min_dist < 5.0:
+                target_y = max(floor_y + 1.4, nearest_p["y"] + 1.8)
+                m["y"] += (target_y - m["y"]) * 3.5 * dt
+
+                if min_dist < 4.5:
                     ang = math.atan2(m["z"] - nearest_p["z"], m["x"] - nearest_p["x"])
                     m["x"] += math.cos(ang) * 2.8 * dt
                     m["z"] += math.sin(ang) * 2.8 * dt
                 elif min_dist < 28:
                     ang = math.atan2(nearest_p["z"] - m["z"], nearest_p["x"] - m["x"])
-                    m["x"] += math.cos(ang) * 2.1 * dt
-                    m["z"] += math.sin(ang) * 2.1 * dt
+                    m["x"] += math.cos(ang) * 2.2 * dt
+                    m["z"] += math.sin(ang) * 2.2 * dt
+
                 if min_dist < 24 and m["cd"] <= 0:
                     is_boss = (m["type"] == "blaze2")
                     m["cd"] = 1.6 if is_boss else 2.2
@@ -74,7 +76,7 @@ async def step_mobs(dt, players, broadcast):
             elif m["type"] == "wolf":
                 m["vy"] = m.get("vy", 0.0) - 22.0 * dt
                 ny = m["y"] + m["vy"] * dt
-                foot_block_y = math.floor(ny - 0.5)
+                foot_block_y = math.floor(ny - 0.52)
                 if m["vy"] <= 0 and is_solid_mob(m["x"], foot_block_y, m["z"]):
                     m["y"] = float(foot_block_y) + 1.0
                     m["vy"] = 0.0
@@ -90,9 +92,9 @@ async def step_mobs(dt, players, broadcast):
                     ang = math.atan2(dz, dx)
                     nx = m["x"] + math.cos(ang) * 4.2 * dt
                     nz = m["z"] + math.sin(ang) * 4.2 * dt
-                    if is_solid_mob(nx, math.floor(m["y"] - 0.1), nz):
+                    if is_solid_mob(nx, math.floor(m["y"] + 0.15), nz):
                         if on_g:
-                            m["vy"] = 8.8
+                            m["vy"] = 8.6
                     else:
                         m["x"], m["z"] = nx, nz
 
