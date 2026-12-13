@@ -6,6 +6,7 @@ import random
 from aiohttp import web
 
 SAVE_FILE = "world_save.json"
+WORLD_LIMIT = 500
 world_blocks = {}
 players = {}
 
@@ -28,8 +29,8 @@ def save_world_to_disk():
 
 def generate_initial_world():
     world_blocks.clear()
-    for x in range(-28, 29):
-        for z in range(-28, 29):
+    for x in range(-22, 23):
+        for z in range(-22, 23):
             h = int(math.sin(x * 0.14) * 2 + math.cos(z * 0.14) * 2)
             for y in range(-3, h + 1):
                 btype = "grass" if y == h else ("dirt" if y >= h - 2 else "stone")
@@ -48,7 +49,6 @@ def load_world_from_disk():
         except Exception as e:
             print("Load error:", e)
     generate_initial_world()
-
 async def broadcast(msg, exclude=None):
     if not players:
         return
@@ -61,23 +61,29 @@ async def broadcast(msg, exclude=None):
         except Exception:
             players.pop(ws, None)
 
-def get_connected_contraption(sx, sy, sz, max_blocks=64):
+def get_connected_contraption(sx, sy, sz, max_blocks=80):
     visited = set()
     queue = [(sx, sy, sz)]
     result = []
+    has_balloon = False
     while queue and len(result) < max_blocks:
         cx, cy, cz = queue.pop(0)
         k = key_str(cx, cy, cz)
         if k in visited or k not in world_blocks:
             continue
         b = world_blocks[k]
-        if b["type"] in ("grass", "dirt", "stone", "sand"):
+        btype = b["type"]
+        if btype in ("grass", "dirt", "stone", "sand", "obsidian"):
             continue
+        if btype == "balloon":
+            has_balloon = True
         visited.add(k)
         result.append((cx, cy, cz, b))
-        for dx, dy, dz in ((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)):
-            queue.append((cx + dx, cy + dy, cz + dz))
-    return result
+        is_glue = (cx == sx and cy == sy and cz == sz) or (btype == "slime")
+        if is_glue:
+            for dx, dy, dz in ((1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)):
+                queue.append((cx + dx, cy + dy, cz + dz))
+    return result, has_balloon
 
 async def handle_player_message(ws, data):
     p = players.get(ws)
@@ -114,9 +120,10 @@ async def handle_player_message(ws, data):
             "id": p["id"], "x": p["x"], "y": p["y"], "z": p["z"],
             "yaw": p["yaw"], "pitch": p["pitch"]
         }, exclude=ws)
-
     elif mtype == "place_block":
         bx, by, bz = int(data["x"]), int(data["y"]), int(data["z"])
+        if abs(bx) > WORLD_LIMIT or abs(by) > WORLD_LIMIT or abs(bz) > WORLD_LIMIT:
+            return
         btype = str(data.get("block", "stone"))
         bdir = int(data.get("dir", 0)) % 4
         world_blocks[key_str(bx, by, bz)] = {"type": btype, "dir": bdir}
@@ -156,28 +163,43 @@ async def handle_player_message(ws, data):
                     if tk in world_blocks:
                         del world_blocks[tk]
                         await broadcast({"type": "block_remove", "x": bx+ox, "y": by-1, "z": bz+oz})
+        elif b["type"] == "lift":
+            parts, _ = get_connected_contraption(bx, by, bz)
+            dy = int(data.get("dy", 1))
+            old_keys = {key_str(x, y, z) for x, y, z, _ in parts}
+            for x, y, z, _ in parts:
+                nk = key_str(x, y + dy, z)
+                if (nk in world_blocks and nk not in old_keys) or abs(y + dy) > WORLD_LIMIT:
+                    return
+            for x, y, z, _ in parts:
+                del world_blocks[key_str(x, y, z)]
+                await broadcast({"type": "block_remove", "x": x, "y": y, "z": z})
+            for x, y, z, cb in parts:
+                world_blocks[key_str(x, y + dy, z)] = cb
+                await broadcast({"type": "block_set", "x": x, "y": y + dy, "z": z, "block": cb["type"], "dir": cb["dir"]})
 
     elif mtype == "move_contraption":
         sx, sy, sz = int(data["x"]), int(data["y"]), int(data["z"])
-        dx, dz = int(data.get("dx", 0)), int(data.get("dz", 0))
+        dx, dy, dz = int(data.get("dx", 0)), int(data.get("dy", 0)), int(data.get("dz", 0))
         seat = world_blocks.get(key_str(sx, sy, sz))
-        if not seat or seat.get("type") != "seat":
+        if not seat or seat.get("type") not in ("seat", "seat2"):
             return
-        parts = get_connected_contraption(sx, sy, sz)
+        parts, has_balloon = get_connected_contraption(sx, sy, sz)
         if not parts:
             return
+        if not has_balloon:
+            dy = 0
         old_keys = {key_str(x, y, z) for x, y, z, _ in parts}
         for x, y, z, _ in parts:
-            nk = key_str(x + dx, y, z + dz)
-            if nk in world_blocks and nk not in old_keys:
+            nk = key_str(x + dx, y + dy, z + dz)
+            if (nk in world_blocks and nk not in old_keys) or abs(x + dx) > WORLD_LIMIT or abs(y + dy) > WORLD_LIMIT or abs(z + dz) > WORLD_LIMIT:
                 return
         for x, y, z, _ in parts:
             del world_blocks[key_str(x, y, z)]
             await broadcast({"type": "block_remove", "x": x, "y": y, "z": z})
         for x, y, z, cb in parts:
-            world_blocks[key_str(x + dx, y, z + dz)] = cb
-            await broadcast({"type": "block_set", "x": x + dx, "y": y, "z": z + dz, "block": cb["type"], "dir": cb["dir"]})
-
+            world_blocks[key_str(x + dx, y + dy, z + dz)] = cb
+            await broadcast({"type": "block_set", "x": x + dx, "y": y + dy, "z": z + dz, "block": cb["type"], "dir": cb["dir"]})
     elif mtype == "attack":
         tx, ty, tz = float(data["x"]), float(data["y"]), float(data["z"])
         dmg = int(data.get("damage", 20))
