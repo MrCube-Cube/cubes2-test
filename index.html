@@ -223,7 +223,14 @@ const hotbar = [ALL_ITEMS[0], ALL_ITEMS[2], ALL_ITEMS[8], ALL_ITEMS[12], ALL_ITE
 
 const DIR_ORDER = ['N', 'E', 'S', 'W', 'U', 'D'];
 const DIR_NAMES = { N: 'Север (N)', E: 'Восток (E)', S: 'Юг (S)', W: 'Запад (W)', U: 'Вверх ⬆', D: 'Вниз ⬇' };
-const DIR_VECS = { N: [0,0,-1], E:, S:, W: [-1,0,0], U:, D: [0,-1,0] };
+const DIR_VECS = {
+  N: new Array(0, 0, -1),
+  E: new Array(1, 0, 0),
+  S: new Array(0, 0, 1),
+  W: new Array(-1, 0, 0),
+  U: new Array(0, 1, 0),
+  D: new Array(0, -1, 0)
+};
 
 const RACE_PRESETS = {
   human:  { name: 'Человек',  hp: 100, speed: 1.0,  jump: 1.0,  scale: 1.0,  skin: '#f59e0b', shirt: '#3b82f6', pants: '#1e293b', acc: 'none' },
