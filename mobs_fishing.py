@@ -13,8 +13,9 @@ def spawn_mob(mob_type, x, y, z):
     mobs[mid] = {
         "type": mob_type,
         "x": float(x),
-        "y": float(y) + 1.5,
+        "y": float(y) + 1.0,
         "z": float(z),
+        "yaw": 0.0,
         "vy": 0.0,
         "hp": hp,
         "max_hp": hp,
@@ -71,26 +72,31 @@ async def step_mobs(dt, players, broadcast):
                         })
 
             elif m["type"] == "wolf":
-                m["vy"] = m.get("vy", 0.0) - 20.0 * dt
+                m["vy"] = m.get("vy", 0.0) - 22.0 * dt
                 ny = m["y"] + m["vy"] * dt
-                on_g = False
-                if is_solid_mob(m["x"], ny - 0.35, m["z"]):
+                foot_block_y = math.floor(ny - 0.5)
+                if m["vy"] <= 0 and is_solid_mob(m["x"], foot_block_y, m["z"]):
+                    m["y"] = float(foot_block_y) + 1.0
                     m["vy"] = 0.0
                     on_g = True
                 else:
                     m["y"] = ny
+                    on_g = False
 
-                if 1.1 < min_dist < 26:
-                    ang = math.atan2(nearest_p["z"] - m["z"], nearest_p["x"] - m["x"])
-                    vx, vz = math.cos(ang) * 3.8, math.sin(ang) * 3.8
-                    nx, nz = m["x"] + vx * dt, m["z"] + vz * dt
-                    if is_solid_mob(nx, m["y"] + 0.1, nz):
+                if 1.1 < min_dist < 28:
+                    dx = nearest_p["x"] - m["x"]
+                    dz = nearest_p["z"] - m["z"]
+                    m["yaw"] = math.atan2(-dx, -dz)
+                    ang = math.atan2(dz, dx)
+                    nx = m["x"] + math.cos(ang) * 4.2 * dt
+                    nz = m["z"] + math.sin(ang) * 4.2 * dt
+                    if is_solid_mob(nx, math.floor(m["y"] - 0.1), nz):
                         if on_g:
-                            m["vy"] = 7.8
+                            m["vy"] = 8.8
                     else:
                         m["x"], m["z"] = nx, nz
 
-                if min_dist <= 1.6 and abs(nearest_p["y"] - m["y"]) < 1.8 and m["cd"] <= 0:
+                if min_dist <= 1.6 and abs(nearest_p["y"] - (m["y"] - 0.5)) < 1.8 and m["cd"] <= 0:
                     m["cd"] = 1.1
                     nearest_p["hp"] = max(0, nearest_p["hp"] - 12)
                     resp = False
