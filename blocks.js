@@ -12,7 +12,8 @@ const ALL_ITEMS = [
   { id: 'magnet', name: 'Магнит', hex: '#d500f9' }, { id: 'water', name: 'Вода', hex: '#2563eb' },
   { id: 'lava', name: 'Лава', hex: '#ea580c' }, { id: 'diamond', name: 'Алмаз', hex: '#22d3ee' },
   { id: 'lamp', name: 'Лампа', hex: '#fef08a' }, { id: 'sword', name: 'Меч', hex: '#f43f5e' },
-  { id: 'egg_blaze', name: '🔥 Блейз 2.0', hex: '#f59e0b' }, { id: 'egg_wolf', name: '🐺 Волчак', hex: '#64748b' }
+  { id: 'egg_blaze', name: '🔥 Блейз', hex: '#f59e0b' }, { id: 'egg_blaze2', name: '👑 Блейз 2.0', hex: '#dc2626' },
+  { id: 'egg_wolf', name: '🐺 Волчак', hex: '#64748b' }
 ];
 
 const DIR_ORDER = ['N', 'E', 'S', 'W', 'U', 'D'];
@@ -60,8 +61,8 @@ function makePixelTexture(baseHex, accentHex, pattern = 'noise', alpha = 1.0, ed
 }
 
 function makeDirectionalBoxMaterials(frontMat, backMat) {
-  const mRight = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'left');
-  const mLeft  = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'right');
+  const mRight = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'right');
+  const mLeft  = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'left');
   const mTop   = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'bottom');
   const mBot   = makePixelTexture('#475569', frontMat, 'mech_side', 1, 'top');
   const mBack  = makePixelTexture('#475569', '#1e293b', 'mech_back');
@@ -111,11 +112,10 @@ function calcTerrainH(x, z) {
   const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
   const hills = Math.sin(x * 0.035) * 7 + Math.cos(z * 0.035) * 7;
   const mountains = (ridge * ridge) * 38;
-  const cVal = Math.abs(mathSinDiff(x, z));
+  const cVal = Math.abs(Math.sin((x - z) * 0.012));
   const canyon = cVal < 0.14 ? -Math.trunc((0.14 - cVal) * 110) : 0;
   return Math.trunc(hills + mountains + canyon);
 }
-function mathSinDiff(x, z) { return Math.sin((x - z) * 0.012); }
 
 function getBaseBlock(x, y, z) {
   if (Math.abs(x) > 500 || Math.abs(z) > 500) return null;
