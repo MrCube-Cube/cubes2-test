@@ -551,6 +551,14 @@ function revealNeighbors(x, y, z) {
   );
   offsets.forEach(o => syncBlockMesh(x + o.at(0), y + o.at(1), z + o.at(2)));
 }
+function calcTerrainH(x, z) {
+  const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
+  const hills = Math.sin(x * 0.035) * 7 + Math.cos(z * 0.035) * 7;
+  const mountains = (ridge * ridge) * 38;
+  const canyon = Math.abs(Math.sin((x - z) * 0.012)) < 0.08 ? -14 : 0;
+  return Math.trunc(hills + mountains + canyon);
+}
+
 let lastChunkKey = '';
 function updateTerrainAroundPlayer() {
   const cx = Math.floor(playerPos.x / 8), cz = Math.floor(playerPos.z / 8);
@@ -572,16 +580,20 @@ function updateTerrainAroundPlayer() {
     if (Math.abs(x) > 500) continue;
     for (let z = pz - rad; z <= pz + rad; z++) {
       if (Math.abs(z) > 500) continue;
-      const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
-      const hills = Math.sin(x * 0.035) * 7 + Math.cos(z * 0.035) * 7;
-      const mountains = (ridge * ridge) * 38;
-      const canyon = Math.abs(Math.sin((x - z) * 0.012)) < 0.08 ? -14 : 0;
-      const h = Math.trunc(hills + mountains + canyon);
-      const k = `${x},${h},${z}`;
-      if (!blockMeshes.has(k) && !worldMods.has(k)) syncBlockMesh(x, h, z);
+      const h = calcTerrainH(x, z);
+      const minN = Math.min(
+        calcTerrainH(x + 1, z), calcTerrainH(x - 1, z),
+        calcTerrainH(x, z + 1), calcTerrainH(x, z - 1)
+      );
+      const yFrom = Math.min(h, minN + 1);
+      for (let y = yFrom; y <= h; y++) {
+        const k = `${x},${y},${z}`;
+        if (!blockMeshes.has(k) && !worldMods.has(k)) syncBlockMesh(x, y, z);
+      }
     }
   }
 }
+
 
 function upsertRemotePlayer(p) {
   if (!p) return;
