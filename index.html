@@ -365,8 +365,9 @@ function buildCharacterMesh(app, scale = 1.0) {
   torso.position.set(0, torsoY, 0); body.add(torso);
 
   if (chestD > 0.01) {
-    const bust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.96, torsoH * 0.46, torsoH * 0.46), shirtMat);
-    bust.position.set(0, torsoY + torsoH * 0.06, -(torsoD * 0.5 - torsoH * 0.14 + chestD * 0.55));
+    const sz = torsoH * 0.25 + chestD * 0.65;
+    const bust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.96, sz, sz), shirtMat);
+    bust.position.set(0, torsoY + torsoH * 0.04, -(torsoD * 0.5 - sz * 0.22));
     bust.rotation.x = Math.PI / 4;
     body.add(bust);
   }
