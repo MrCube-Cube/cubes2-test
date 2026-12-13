@@ -5,6 +5,9 @@ elevators = {}
 bearings = {}
 magnets = {}
 
+ROT_CW = {"N": "E", "E": "S", "S": "W", "W": "N", "U": "U", "D": "D"}
+ROT_CCW = {"N": "W", "W": "S", "S": "E", "E": "N", "U": "U", "D": "D"}
+
 def get_slime_structure(sx, sy, sz, max_blocks=80):
     visited = set()
     queue = [(sx, sy, sz)]
@@ -31,16 +34,44 @@ def get_slime_structure(sx, sy, sz, max_blocks=80):
                 queue.append((cx + dx, cy + dy, cz + dz))
     return result, has_balloon, drills
 
+async def rotate_vehicle(pid, v, turn_dir, broadcast):
+    sx, sy, sz = v["seat"]
+    parts, _, _ = get_slime_structure(sx, sy, sz)
+    keys_list = [key_str(x, y, z) for x, y, z, _ in parts]
+    old_set = set(keys_list)
+    new_parts = []
+    for x, y, z, cb in parts:
+        rx, rz = x - sx, z - sz
+        nx, nz = (sx - rz, sz + rx) if turn_dir > 0 else (sx + rz, sz - rx)
+        if get_block(nx, y, nz) is not None and key_str(nx, y, nz) not in old_set:
+            return
+        rot_map = ROT_CW if turn_dir > 0 else ROT_CCW
+        ncb = {"type": cb["type"], "dir": rot_map.get(cb.get("dir", "N"), "N")}
+        new_parts.append((nx, y, nz, ncb))
+    for x, y, z, _ in parts:
+        set_block(x, y, z, None)
+    new_blocks = {}
+    for nx, ny, nz, ncb in new_parts:
+        set_block(nx, ny, nz, ncb)
+        new_blocks[key_str(nx, ny, nz)] = ncb
+    await broadcast({"type": "veh_step", "old": keys_list, "new_blocks": new_blocks, "dx": 0, "dy": 0, "dz": 0, "seat": [sx, sy, sz], "driver": pid})
+
 async def step_mechanics(dt, broadcast, mobs):
-    # 1. Транспорт (Руль 1 и Руль 2.0 + Шар + Бур 1x1x1)
     for pid, v in list(vehicles.items()):
         sx, sy, sz = v["seat"]
         seat = get_block(sx, sy, sz)
         if not seat or seat["type"] not in ("seat", "seat2"):
             vehicles.pop(pid, None)
             continue
+        if v.get("turn", 0) != 0 and seat["type"] == "seat2":
+            v["turn_cd"] = v.get("turn_cd", 0.0) - dt
+            if v["turn_cd"] <= 0:
+                v["turn_cd"] = 0.28
+                await rotate_vehicle(pid, v, v["turn"], broadcast)
+                continue
+
         parts, has_balloon, drills = get_slime_structure(sx, sy, sz)
-        speed_mult = 1.6 if seat["type"] == "seat2" else 1.0
+        speed_mult = 1.5 if seat["type"] == "seat2" else 1.0
         dx, dy, dz = v["dx"], (v["dy"] if has_balloon else 0), v["dz"]
         keys_list = [key_str(x, y, z) for x, y, z, _ in parts]
         if dx == 0 and dy == 0 and dz == 0:
@@ -77,7 +108,6 @@ async def step_mechanics(dt, broadcast, mobs):
         else:
             await broadcast({"type": "veh_sync", "keys": keys_list, "ox": dx * v["prog"], "oy": dy * v["prog"], "oz": dz * v["prog"], "driver": pid})
 
-    # 2. Плавный Лифт (вверх на E, вниз на Shift+E)
     for ekey, ev in list(elevators.items()):
         ex, ey, ez = map(int, ekey.split(","))
         lb = get_block(ex, ey, ez)
@@ -94,7 +124,7 @@ async def step_mechanics(dt, broadcast, mobs):
             await broadcast({"type": "veh_sync", "keys": keys_list, "ox": 0, "oy": 0, "oz": 0})
             continue
 
-        ev["prog"] += 2.8 * dt
+        ev["prog"] += 2.6 * dt
         if ev["prog"] >= 1.0:
             ev["prog"] = 0.0
             ev["moved"] += 1
@@ -110,7 +140,6 @@ async def step_mechanics(dt, broadcast, mobs):
         else:
             await broadcast({"type": "veh_sync", "keys": keys_list, "ox": 0, "oy": dy * ev["prog"], "oz": 0})
 
-    # 3. Подшипник и Магнит
     if bearings:
         rot_list = []
         for bkey, bd in list(bearings.items()):
@@ -119,9 +148,10 @@ async def step_mechanics(dt, broadcast, mobs):
             if not bb or bb["type"] != "bearing":
                 bearings.pop(bkey, None)
                 continue
-            bd["angle"] += 2.0 * dt
+            if bd.get("active", True):
+                bd["angle"] += 1.6 * dt
             parts, _, _ = get_slime_structure(bx, by, bz)
-            rot_list.append({"cx": bx, "cy": by, "cz": bz, "ang": bd["angle"], "keys": [key_str(x, y, z) for x, y, z, _ in parts if (x, y, z) != (bx, by, bz)]})
+            rot_list.append({"cx": bx, "cy": by, "cz": bz, "ang": bd["angle"], "active": bd.get("active", True), "keys": [key_str(x, y, z) for x, y, z, _ in parts if (x, y, z) != (bx, by, bz)]})
         if rot_list:
             await broadcast({"type": "bearings", "list": rot_list})
 
