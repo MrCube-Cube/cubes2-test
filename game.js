@@ -385,7 +385,7 @@ function initGame() {
           });
         });
       }
-      if (msg.type === 'mobs') {
+        if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
           const id = entry.at(0);
@@ -418,33 +418,41 @@ function initGame() {
             } else {
               const fur = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
               const darkFur = new THREE.MeshLambertMaterial({ color: 0x475569 });
-              const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.48, 0.95), fur);
-              const mane = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.54, 0.42), darkFur);
-              mane.position.set(0, 0.04, -0.25);
-              const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.42), fur);
-              head.position.set(0, 0.28, -0.58);
-              const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.25), darkFur);
-              snout.position.set(0, 0.2, -0.85);
-              const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.08), darkFur);
-              earL.position.set(-0.14, 0.54, -0.52);
+              const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.92), fur);
+              body.position.y = 0.08;
+              const mane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.4), darkFur);
+              mane.position.set(0, 0.12, -0.25);
+              const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.4), fur);
+              head.position.set(0, 0.34, -0.56);
+              const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.24), darkFur);
+              snout.position.set(0, 0.26, -0.82);
+              const earL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.08), darkFur);
+              earL.position.set(-0.13, 0.59, -0.5);
               const earR = earL.clone();
-              earR.position.x = 0.14;
-              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.55), darkFur);
-              tail.position.set(0, 0.12, 0.65);
-              tail.rotation.x = -0.4;
+              earR.position.x = 0.13;
+              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.52), darkFur);
+              tail.position.set(0, 0.18, 0.62);
+              tail.rotation.x = -0.35;
+              const legGeo = new THREE.BoxGeometry(0.14, 0.36, 0.14);
+              const lFL = new THREE.Mesh(legGeo, darkFur); lFL.position.set(-0.15, -0.32, -0.3);
+              const lFR = new THREE.Mesh(legGeo, darkFur); lFR.position.set(0.15, -0.32, -0.3);
+              const lBL = new THREE.Mesh(legGeo, darkFur); lBL.position.set(-0.15, -0.32, 0.3);
+              const lBR = new THREE.Mesh(legGeo, darkFur); lBR.position.set(0.15, -0.32, 0.3);
               const eyeM = new THREE.MeshBasicMaterial({ color: 0xef4444 });
               const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.04), eyeM);
-              eyeL.position.set(-0.12, 0.32, -0.79);
+              eyeL.position.set(-0.11, 0.38, -0.77);
               const eyeR = eyeL.clone();
-              eyeR.position.x = 0.12;
-              mm.add(body, mane, head, snout, earL, earR, tail, eyeL, eyeR);
+              eyeR.position.x = 0.11;
+              mm.add(body, mane, head, snout, earL, earR, tail, lFL, lFR, lBL, lBR, eyeL, eyeR);
             }
             scene.add(mm);
             mobsMap.set(id, mm);
           }
           mm.position.set(md.x, md.y, md.z);
           if (md.type === 'blaze' || md.type === 'blaze2') mm.rotation.y += 0.1;
+          else if (typeof md.yaw === 'number') mm.rotation.y = md.yaw;
         });
+
         mobsMap.forEach((m, id) => {
           if (!seen.has(id)) {
             scene.remove(m);
