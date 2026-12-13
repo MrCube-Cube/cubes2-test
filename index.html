@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUBES 2 — RP & Sandbox v2.2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', sans-serif; }
+  body { overflow: hidden; background: #60a5fa; color: #f8fafc; }
+  canvas { display: block; }
+  #crosshair { position: fixed; top: 50%; left: 50%; width: 18px; height: 18px; transform: translate(-50%,-50%); pointer-events: none; z-index: 10; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.9); box-shadow: 0 0 3px #000; }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+  #hud-top { position: fixed; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; z-index: 20; flex-wrap: wrap; }
+  .pill { background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2); padding: 6px 11px; border-radius: 10px; font-size: 13px; backdrop-filter: blur(6px); }
+  .btn { background: #2563eb; color: #fff; border: none; padding: 7px 12px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 13px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+  .btn:hover { background: #1d4ed8; }
+  .btn-green { background: #16a34a; }
+  .btn-green:hover { background: #15803d; }
+  .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 6px; background: #334155; color: #fff; border: 1px solid #475569; cursor: pointer; }
+  .btn-sm:hover { background: #3b82f6; }
+  #hp-bar-wrap { width: 130px; height: 12px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+  #hp-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); transition: width 0.2s; }
+  #hotbar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(15,23,42,0.88); padding: 7px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.25); z-index: 20; }
+  .slot { width: 54px; height: 54px; border-radius: 10px; background: rgba(30,41,59,0.92); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; text-align: center; cursor: pointer; position: relative; transition: transform 0.1s; }
+  .slot.active { border-color: #38bdf8; background: rgba(56,189,248,0.28); transform: translateY(-4px); }
+  .slot-icon { width: 22px; height: 22px; border-radius: 4px; margin-bottom: 3px; border: 1px solid rgba(255,255,255,0.25); }
+  .slot-num { position: absolute; top: 2px; left: 5px; font-size: 9px; color: #cbd5e1; }
+  #chat-box { position: fixed; bottom: 84px; left: 12px; width: 320px; z-index: 20; pointer-events: none; }
+  #chat-log { max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; font-size: 13px; text-shadow: 1px 1px 2px #000; }
+  .chat-msg { background: rgba(15,23,42,0.62); padding: 3px 8px; border-radius: 6px; width: fit-content; max-width: 100%; word-break: break-word; }
+  #chat-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #38bdf8; background: rgba(15,23,42,0.95); color: #fff; display: none; pointer-events: auto; }
+  .modal { position: fixed; inset: 0; background: rgba(2,6,23,0.8); display: flex; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(6px); }
+  .panel { background: #1e293b; border: 1px solid #475569; border-radius: 16px; padding: 18px; width: 95%; max-width: 820px; max-height: 92vh; overflow-y: auto; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  label { display: block; font-size: 11px; color: #cbd5e1; margin-top: 6px; }
+  input[type="text"], select, input[type="range"] { width: 100%; margin-top: 3px; padding: 6px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 12px; }
+  input[type="color"] { width: 100%; height: 28px; border: none; border-radius: 6px; background: none; cursor: pointer; }
+  .race-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+  .race-card, .acc-card { background: #0f172a; border: 2px solid #334155; border-radius: 9px; padding: 6px 4px; text-align: center; cursor: pointer; font-size: 11px; }
+  .race-card.selected, .acc-card.selected { border-color: #38bdf8; background: #172554; }
+  .acc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
+  .inv-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+  .inv-item { background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 10px 4px; text-align: center; cursor: pointer; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .inv-item:hover { border-color: #38bdf8; background: #172554; }
+  #toast { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.92); border: 1px solid #38bdf8; padding: 8px 16px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 60; }
+</style>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="toast"></div>
+<div id="hud-top">
+  <div class="pill"><div id="hp-bar-wrap"><div id="hp-bar"></div></div></div>
+  <div class="pill" id="net-status">🟢 Онлайн</div>
+  <div class="pill" id="race-badge">Раса: Человек</div>
+  <button class="btn" id="open-inv-btn">🎒 Инвентарь [B]</button>
+  <button class="btn" id="open-editor-btn">🧬 Персонаж</button>
+  <button class="btn" id="open-chat-btn">💬 Чат [T]</button>
+  <button class="btn" id="open-settings-btn">⚙️ Мир</button>
+</div>
+<div id="chat-box"><div id="chat-log"></div><input id="chat-input" type="text" placeholder="Напиши сообщение и жми Enter..."></div>
+<div id="hotbar"></div>
+<div class="modal" id="inv-modal" style="display:none;">
+  <div class="panel" style="max-width:580px;">
+    <h2>🎒 Креатив-Инвентарь (слот #<span id="inv-target-slot">1</span>)</h2>
+    <p style="font-size:12px;color:#94a3b8;margin-top:4px;">Кликни по любому блоку — он поставится в текущий выбранный слот хотбара!</p>
+    <div class="inv-grid" id="inv-grid"></div>
+    <button class="btn btn-green" id="close-inv-btn" style="width:100%;margin-top:16px;padding:10px;">Готово (вернуться в игру)</button>
+  </div>
+</div>
+
+<div class="modal" id="editor-modal">
+  <div class="panel">
+    <h2 style="margin-bottom:6px;">🧬 Редактор Персонажа, Рас и Форм</h2>
+    <div class="race-cards" id="race-list">
+      <div class="race-card selected" data-race="human">🧑<br>Человек</div>
+      <div class="race-card" data-race="elf">🧝<br>Эльф</div>
+      <div class="race-card" data-race="cyborg">🤖<br>Киборг</div>
+      <div class="race-card" data-race="golem">👹<br>Голем</div>
+      <div class="race-card" data-race="custom">✨<br>Своя раса</div>
+    </div>
+    <div class="grid2" style="margin-top:8px;">
+      <div>
+        <div class="grid2">
+          <div><label>Никнейм</label><input type="text" id="ed-name" value="Игрок" maxlength="20"></div>
+          <div><label>Пол (не влияет на формы)</label>
+            <select id="ed-gender">
+              <option value="♂ Мужской">♂ Мужской</option>
+              <option value="♀ Женский">♀ Женский</option>
+              <option value="⚧ Другой">⚧ Другой</option>
+              <option value="— Не указан">— Не указан</option>
+            </select>
+          </div>
+        </div>
+        <label>Название расы (можно вписать свою!)</label>
+        <input type="text" id="ed-racename" value="Человек" maxlength="24">
+        <div class="grid2">
+          <div><label>Кожа / Голова</label><input type="color" id="ed-skin" value="#f59e0b"></div>
+          <div><label>Глаза</label><input type="color" id="ed-eyes" value="#ffffff"></div>
+          <div><label>Торс / Одежда</label><input type="color" id="ed-shirt" value="#3b82f6"></div>
+          <div><label>Низ / Аксессуары</label><input type="color" id="ed-acccolor" value="#1e293b"></div>
+        </div>
+        <label>Аксессуары</label>
+        <div class="acc-grid" id="acc-list">
+          <div class="acc-card selected" data-acc="none">❌<br>Нет</div>
+          <div class="acc-card" data-acc="elf_ears">👂<br>Уши</div>
+          <div class="acc-card" data-acc="horns">😈<br>Рога</div>
+          <div class="acc-card" data-acc="visor">🥽<br>Визор</div>
+          <div class="acc-card" data-acc="crown">👑<br>Корона</div>
+          <div class="acc-card" data-acc="halo">😇<br>Нимб</div>
+          <div class="acc-card" data-acc="wings">🪽<br>Крылья</div>
+          <div class="acc-card" data-acc="tail">🐉<br>Хвост</div>
+        </div>
+        <label>Пресеты телосложения</label>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+          <button type="button" class="btn-sm" data-body="slim">🦴 Дрыщ</button>
+          <button type="button" class="btn-sm" data-body="normal">🧍 Обычный</button>
+          <button type="button" class="btn-sm" data-body="buff">💪 Качок</button>
+          <button type="button" class="btn-sm" data-body="curvy">💃 Формы</button>
+          <button type="button" class="btn-sm" data-body="tank">🛡️ Танк</button>
+        </div>
+      </div>
+      <div>
+        <div id="preview-box" style="width:100%;height:175px;background:linear-gradient(#38bdf8,#1e293b);border-radius:12px;border:1px solid #475569;overflow:hidden;"></div>
+        <div class="grid2">
+          <div><label>Ширина плеч: <span id="lbl-sh">1.0</span>x</label><input type="range" id="ed-shoulders" min="0.65" max="1.6" step="0.05" value="1.0"></div>
+          <div><label>Талия / Бёдра: <span id="lbl-hip">1.0</span>x</label><input type="range" id="ed-hips" min="0.65" max="1.6" step="0.05" value="1.0"></div>
+          <div><label>Толщина рук: <span id="lbl-arm">1.0</span>x</label><input type="range" id="ed-arms" min="0.55" max="1.6" step="0.05" value="1.0"></div>
+          <div><label>Толщина ног: <span id="lbl-leg">1.0</span>x</label><input type="range" id="ed-legs" min="0.55" max="1.6" step="0.05" value="1.0"></div>
+        </div>
+        <label>Грудной рельеф / Бронепластина (без физики): <span id="lbl-chest">0.0</span></label>
+        <input type="range" id="ed-chest" min="0.0" max="0.45" step="0.02" value="0.0">
+        <div class="grid2">
+          <div><label>Здоровье (HP): <span id="lbl-hp">100</span></label><input type="range" id="ed-hp" min="50" max="400" value="100"></div>
+          <div><label>Рост (= хитбокс!): <span id="lbl-scl">1.0</span>x</label><input type="range" id="ed-scl" min="0.65" max="1.6" step="0.05" value="1.0"></div>
+          <div><label>Скорость: <span id="lbl-spd">1.0</span>x</label><input type="range" id="ed-spd" min="0.6" max="2.2" step="0.05" value="1.0"></div>
+          <div><label>Прыжок: <span id="lbl-jmp">1.0</span>x</label><input type="range" id="ed-jmp" min="0.7" max="2.2" step="0.05" value="1.0"></div>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-green" id="apply-profile-btn" style="width:100%;margin-top:12px;padding:11px;font-size:15px;">🚀 Впрыгнуть в мир!</button>
+  </div>
+</div>
+
+<div class="modal" id="settings-modal" style="display:none;">
+  <div class="panel" style="max-width:460px;">
+    <h2>⚙️ Настройки мира и сохранения</h2>
+    <label>Дальность прорисовки (до 1000 блоков): <span id="lbl-dist">220</span> м</label>
+    <input type="range" id="set-dist" min="40" max="1000" step="20" value="220">
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-green" id="btn-download-world" style="flex:1;">💾 Скачать мир (.json)</button>
+      <label class="btn" style="flex:1;text-align:center;margin:0;cursor:pointer;">📂 Загрузить мир<input type="file" id="inp-upload-world" accept=".json" style="display:none;"></label>
+    </div>
+    <p style="font-size:12px;color:#94a3b8;margin-top:10px;">WASD — ход/руль, Shift — Спринт (или выход из руля), Space — прыжок, Колёсико / 1-9 — слоты, B — инвентарь, E — механизм/руль, R — поворот, T — чат.</p>
+    <button class="btn" id="close-settings-btn" style="width:100%;margin-top:14px;">Закрыть</button>
+  </div>
+</div>
+<script>
+(function() {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.' + 'net/npm/three@0.128.0/build/three.min.js';
+  s.onload = () => initGame();
+  document.head.appendChild(s);
+})();
+
+function initGame() {
+const ALL_ITEMS = [
+  { id: 'grass', name: 'Трава', hex: '#4ade80' }, { id: 'dirt', name: 'Земля', hex: '#854d0e' },
+  { id: 'stone', name: 'Камень', hex: '#94a3b8' }, { id: 'cobble', name: 'Булыжник', hex: '#64748b' },
+  { id: 'wood', name: 'Доски', hex: '#d97706' }, { id: 'log', name: 'Бревно', hex: '#78350f' },
+  { id: 'leaves', name: 'Листва', hex: '#16a34a' }, { id: 'sand', name: 'Песок', hex: '#fde047' },
+  { id: 'brick', name: 'Кирпич', hex: '#dc2626' }, { id: 'glass', name: 'Стекло', hex: '#bae6fd' },
+  { id: 'water', name: 'Вода', hex: '#2563eb' }, { id: 'lava', name: 'Лава', hex: '#ea580c' },
+  { id: 'iron', name: 'Железо', hex: '#e2e8f0' }, { id: 'gold', name: 'Золото', hex: '#facc15' },
+  { id: 'diamond', name: 'Алмаз', hex: '#22d3ee' }, { id: 'obsidian', name: 'Обсидиан', hex: '#311042' },
+  { id: 'lamp', name: 'Лампа', hex: '#fef08a' }, { id: 'piston', name: 'Поршень', hex: '#eab308' },
+  { id: 'drill', name: 'Бур', hex: '#ef4444' }, { id: 'conveyor', name: 'Конвейер', hex: '#0284c7' },
+  { id: 'seat', name: 'Руль', hex: '#9333ea' }, { id: 'wheel', name: 'Колесо', hex: '#1e293b' },
+  { id: 'sword', name: 'Меч', hex: '#f43f5e' }
+];
+const hotbar = [ALL_ITEMS[0], ALL_ITEMS[2], ALL_ITEMS[4], ALL_ITEMS[8], ALL_ITEMS[9], ALL_ITEMS[17], ALL_ITEMS[19], ALL_ITEMS[20], ALL_ITEMS[22]];
+const RACE_PRESETS = {
+  human:  { name: 'Человек',  hp: 100, speed: 1.0,  jump: 1.0,  scale: 1.0,  skin: '#f59e0b', eyes: '#ffffff', shirt: '#3b82f6', accColor: '#1e293b', headgear: 'none' },
+  elf:    { name: 'Эльф',     hp: 85,  speed: 1.32, jump: 1.25, scale: 0.96, skin: '#fde047', eyes: '#4ade80', shirt: '#16a34a', accColor: '#fde047', headgear: 'elf_ears' },
+  cyborg: { name: 'Киборг',   hp: 150, speed: 1.12, jump: 1.1,  scale: 1.02, skin: '#94a3b8', eyes: '#ef4444', shirt: '#1e293b', accColor: '#ef4444', headgear: 'visor' },
+  golem:  { name: 'Голем',    hp: 220, speed: 0.85, jump: 0.9,  scale: 1.25, skin: '#78716c', eyes: '#f97316', shirt: '#44403c', accColor: '#1c1917', headgear: 'horns' },
+  custom: { name: 'Своя раса',hp: 120, speed: 1.1,  jump: 1.1,  scale: 1.0,  skin: '#e2e8f0', eyes: '#c084fc', shirt: '#6366f1', accColor: '#38bdf8', headgear: 'halo' }
+};
+const BODY_PRESETS = {
+  slim:   { shoulders: 0.75, hips: 0.75, arms: 0.65, legs: 0.7,  chest: 0.0 },
+  normal: { shoulders: 1.0,  hips: 1.0,  arms: 1.0,  legs: 1.0,  chest: 0.0 },
+  buff:   { shoulders: 1.45, hips: 1.05, arms: 1.45, legs: 1.3,  chest: 0.22 },
+  curvy:  { shoulders: 0.9,  hips: 1.4,  arms: 0.8,  legs: 1.15, chest: 0.36 },
+  tank:   { shoulders: 1.6,  hips: 1.45, arms: 1.55, legs: 1.5,  chest: 0.3 }
+};
+function makePixelTexture(baseHex, accentHex, pattern = 'noise', alpha = 1.0) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const ctx = c.getContext('2d'); ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 16, 16);
+  if (pattern === 'grass_side') {
+    ctx.fillStyle = '#4ade80'; ctx.fillRect(0, 0, 16, 4); ctx.fillStyle = '#22c55e';
+    for (let x = 0; x < 16; x += 2) ctx.fillRect(x, 4, 1, (x % 4 === 0) ? 2 : 1);
+  } else if (pattern === 'planks') {
+    ctx.fillStyle = accentHex;
+    for (let y = 3; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+    ctx.fillRect(7, 0, 1, 4); ctx.fillRect(13, 4, 1, 4); ctx.fillRect(4, 8, 1, 4); ctx.fillRect(11, 12, 1, 4);
+  } else if (pattern === 'brick') {
+    ctx.fillStyle = accentHex;
+    for (let y = 0; y < 16; y += 4) { ctx.fillRect(0, y, 16, 1); for (let x = (y % 8 === 0 ? 0 : 4); x < 16; x += 8) ctx.fillRect(x, y, 1, 4); }
+  } else if (pattern === 'glass') {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, 15, 15);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(3, 3, 3, 1); ctx.fillRect(3, 4, 1, 2);
+  } else if (pattern === 'conveyor') {
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(6, 2, 4, 12); ctx.fillRect(4, 5, 8, 2); ctx.fillRect(2, 7, 12, 2);
+  } else if (pattern === 'piston') {
+    ctx.fillStyle = '#facc15'; ctx.fillRect(0, 0, 16, 4); ctx.fillStyle = '#334155'; ctx.fillRect(2, 5, 12, 9);
+  } else {
+    ctx.fillStyle = accentHex;
+    for (let i = 0; i < 36; i++) ctx.fillRect((i * 7) % 16, (i * 13) % 16, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.strokeRect(0.5, 0.5, 15, 15);
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  return new THREE.MeshLambertMaterial({ map: tex, transparent: alpha < 1.0, opacity: alpha });
+}
+
+const matCache = {};
+function getBlockMaterials(type) {
+  if (matCache[type]) return matCache[type];
+  const map = {
+    dirt: ['#854d0e','#713f12','noise',1], stone: ['#94a3b8','#64748b','noise',1], cobble: ['#64748b','#334155','brick',1],
+    wood: ['#d97706','#92400e','planks',1], log: ['#78350f','#451a03','planks',1], leaves: ['#16a34a','#14532d','noise',0.92],
+    sand: ['#fde047','#eab308','noise',1], brick: ['#dc2626','#f1f5f9','brick',1], glass: ['#bae6fd','#ffffff','glass',0.5],
+    water: ['#2563eb','#60a5fa','noise',0.65], lava: ['#ea580c','#facc15','noise',0.95], iron: ['#e2e8f0','#94a3b8','noise',1],
+    gold: ['#facc15','#ca8a04','noise',1], diamond: ['#22d3ee','#0891b2','noise',1], obsidian: ['#311042','#1e1b4b','noise',1],
+    lamp: ['#fef08a','#ffffff','glass',1], conveyor: ['#1e293b','#38bdf8','conveyor',1], piston: ['#b45309','#facc15','piston',1],
+    drill: ['#991b1b','#f87171','piston',1], seat: ['#7e22ce','#d8b4fe','noise',1], wheel: ['#1e293b','#0f172a','noise',1]
+  };
+  if (type === 'grass') {
+    const top = makePixelTexture('#4ade80', '#22c55e'), bot = makePixelTexture('#854d0e', '#713f12'), side = makePixelTexture('#854d0e', '#713f12', 'grass_side');
+    matCache[type] = [side, side, top, bot, side, side];
+  } else if (map[type]) { const [b, a, p, al] = map[type]; matCache[type] = makePixelTexture(b, a, p, al); }
+  else { matCache[type] = makePixelTexture('#64748b', '#475569'); }
+  return matCache[type];
+}
+function buildCharacterMesh(app, scale = 1.0) {
+  const group = new THREE.Group();
+  const skinMat = new THREE.MeshLambertMaterial({ color: app.skin || '#f59e0b' });
+  const shirtMat = new THREE.MeshLambertMaterial({ color: app.shirt || '#3b82f6' });
+  const accMat = new THREE.MeshLambertMaterial({ color: app.accColor || '#1e293b' });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: app.eyes || '#ffffff' });
+  const sh = app.shoulders || 1.0, hip = app.hips || 1.0, armW = app.arms || 1.0, legW = app.legs || 1.0, chestD = app.chest || 0.0;
+
+  const lw = 0.24 * legW, legGeo = new THREE.BoxGeometry(lw, 0.72, lw), legOffset = Math.max(0.14, 0.15 * hip);
+  const legL = new THREE.Mesh(legGeo, accMat); legL.position.set(-legOffset, 0.36, 0);
+  const legR = new THREE.Mesh(legGeo, accMat); legR.position.set(legOffset, 0.36, 0);
+  group.add(legL, legR);
+
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.56 * hip, 0.26, 0.32 * Math.max(1, hip * 0.85)), accMat);
+  pelvis.position.set(0, 0.84, 0); group.add(pelvis);
+
+  const chestW = 0.58 * sh, chestDepth = 0.32 + chestD * 0.35;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(chestW, 0.5, chestDepth), shirtMat);
+  torso.position.set(0, 1.2, 0); group.add(torso);
+
+  if (chestD > 0.02) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.84, 0.22, chestD), shirtMat);
+    plate.position.set(0, 1.25, -(chestDepth * 0.5 + chestD * 0.4)); group.add(plate);
+  }
+
+  const aw = 0.2 * armW, armGeo = new THREE.BoxGeometry(aw, 0.68, aw), armX = chestW * 0.5 + aw * 0.52;
+  const armL = new THREE.Mesh(armGeo, skinMat); armL.position.set(-armX, 1.1, 0);
+  const armR = new THREE.Mesh(armGeo, skinMat); armR.position.set(armX, 1.1, 0);
+  group.add(armL, armR);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), skinMat);
+  head.position.set(0, 1.72, 0); group.add(head);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.04), eyeMat); eyeL.position.set(-0.12, 1.75, -0.265);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.12; group.add(eyeL, eyeR);
+
+  const hg = app.headgear || 'none';
+  if (hg === 'elf_ears') {
+    const earGeo = new THREE.BoxGeometry(0.16, 0.26, 0.1);
+    const eL = new THREE.Mesh(earGeo, accMat); eL.position.set(-0.32, 1.75, 0); eL.rotation.z = 0.4;
+    const eR = new THREE.Mesh(earGeo, accMat); eR.position.set(0.32, 1.75, 0); eR.rotation.z = -0.4; group.add(eL, eR);
+  } else if (hg === 'horns') {
+    const hGeo = new THREE.BoxGeometry(0.11, 0.34, 0.11);
+    const hL = new THREE.Mesh(hGeo, accMat); hL.position.set(-0.2, 2.08, -0.05); hL.rotation.z = 0.25;
+    const hR = new THREE.Mesh(hGeo, accMat); hR.position.set(0.2, 2.08, -0.05); hR.rotation.z = -0.25; group.add(hL, hR);
+  } else if (hg === 'visor') {
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.1), accMat); visor.position.set(0, 1.75, -0.25); group.add(visor);
+  } else if (hg === 'crown') {
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.46), accMat); crown.position.set(0, 2.05, 0); group.add(crown);
+  } else if (hg === 'halo') {
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 20), accMat); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); group.add(halo);
+  } else if (hg === 'wings') {
+    const wGeo = new THREE.BoxGeometry(0.62, 0.72, 0.08);
+    const wL = new THREE.Mesh(wGeo, accMat); wL.position.set(-0.48, 1.15, 0.26); wL.rotation.y = 0.35;
+    const wR = new THREE.Mesh(wGeo, accMat); wR.position.set(0.48, 1.15, 0.26); wR.rotation.y = -0.35; group.add(wL, wR);
+  } else if (hg === 'tail') {
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.75), accMat); tail.position.set(0, 0.72, 0.48); tail.rotation.x = -0.35; group.add(tail);
+  }
+  group.scale.setScalar(scale);
+  return group;
+}
+
+function makeNameTag(name, race, gender) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(10, 6, 236, 52);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(name || 'Игрок', 128, 28);
+  ctx.fillStyle = '#38bdf8'; ctx.font = '14px sans-serif'; ctx.fillText(`${race || ''} ${gender ? '(' + gender + ')' : ''}`, 128, 49);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+  spr.scale.set(2.3, 0.58, 1); spr.position.y = 2.4; return spr;
+}
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x60a5fa);
+scene.fog = new THREE.Fog(0x93c5fd, 80, 220);
+
+const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.1, 1200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.85); sunLight.position.set(80, 150, 60); scene.add(sunLight);
+const sunDisc = new THREE.Mesh(new THREE.BoxGeometry(18, 18, 18), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
+sunDisc.position.set(140, 220, -160); scene.add(sunDisc);
+
+const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+for (let i = 0; i < 14; i++) {
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(14 + (i % 3) * 6, 2.5, 10 + (i % 2) * 5), cloudMat);
+  cl.position.set((i - 7) * 28, 42 + (i % 3) * 4, ((i * 37) % 160) - 80); scene.add(cl);
+}
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const worldBlocks = new Map(), blockMeshes = new Map(), remotePlayers = new Map();
+let renderDistance = 220, selfId = null;
+
+function setBlockLocal(x, y, z, type, dir = 0) {
+  const k = `${x},${y},${z}`; worldBlocks.set(k, { type, dir });
+  let mesh = blockMeshes.get(k);
+  if (!mesh) { mesh = new THREE.Mesh(boxGeo, getBlockMaterials(type)); mesh.position.set(x, y, z); scene.add(mesh); blockMeshes.set(k, mesh); }
+  else { mesh.material = getBlockMaterials(type); }
+  mesh.rotation.y = dir * (Math.PI / 2);
+}
+function removeBlockLocal(x, y, z) {
+  const k = `${x},${y},${z}`; worldBlocks.delete(k);
+  const mesh = blockMeshes.get(k); if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
+}
+
+function upsertRemotePlayer(p) {
+  if (!p) return;
+  if (p.id === selfId) {
+    playerStats.hp = p.hp; playerStats.maxHp = p.maxHp; playerStats.speed = p.speed; playerStats.jump = p.jump; playerStats.scale = p.scale;
+    document.getElementById('hp-bar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    document.getElementById('race-badge').textContent = `Раса: ${p.customRaceName || p.race}`;
+    return;
+  }
+  let entry = remotePlayers.get(p.id); if (entry) scene.remove(entry.mesh);
+  const app = p.appearance || {}, mesh = buildCharacterMesh(app, p.scale || 1.0);
+  mesh.add(makeNameTag(p.name, p.customRaceName, app.gender)); mesh.position.set(p.x, p.y, p.z); scene.add(mesh);
+  remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, data: p });
+}
+
+const prevBox = document.getElementById('preview-box'), prevScene = new THREE.Scene();
+prevScene.background = new THREE.Color(0x1e3a8a);
+const prevCam = new THREE.PerspectiveCamera(45, (prevBox.clientWidth || 300) / 175, 0.1, 20); prevCam.position.set(0, 1.15, 3.3);
+prevScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const prevDir = new THREE.DirectionalLight(0xffffff, 0.7); prevDir.position.set(2, 4, 3); prevScene.add(prevDir);
+const prevRenderer = new THREE.WebGLRenderer({ antialias: true }); prevRenderer.setSize(prevBox.clientWidth || 300, 175);
+prevBox.appendChild(prevRenderer.domElement);
+let previewModel = null, chosenAcc = 'none';
+function getCurrentAppearance() {
+  return {
+    gender: document.getElementById('ed-gender').value, skin: document.getElementById('ed-skin').value,
+    eyes: document.getElementById('ed-eyes').value, shirt: document.getElementById('ed-shirt').value,
+    accColor: document.getElementById('ed-acccolor').value, headgear: chosenAcc,
+    shoulders: parseFloat(document.getElementById('ed-shoulders').value), hips: parseFloat(document.getElementById('ed-hips').value),
+    arms: parseFloat(document.getElementById('ed-arms').value), legs: parseFloat(document.getElementById('ed-legs').value),
+    chest: parseFloat(document.getElementById('ed-chest').value)
+  };
+}
+function refreshPreviewModel() {
+  if (previewModel) prevScene.remove(previewModel);
+  previewModel = buildCharacterMesh(getCurrentAppearance(), parseFloat(document.getElementById('ed-scl').value));
+  prevScene.add(previewModel);
+}
+refreshPreviewModel();
+
+let ws = null, lastProfilePayload = null;
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    document.getElementById('net-status').textContent = '🟢 Онлайн';
+    if (lastProfilePayload) ws.send(JSON.stringify(lastProfilePayload));
+  };
+  ws.onclose = () => { document.getElementById('net-status').textContent = '🟡 Переподключение...'; setTimeout(connectWS, 1500); };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'pong') return;
+    if (msg.type === 'init') {
+      selfId = msg.selfId; blockMeshes.forEach(m => scene.remove(m)); blockMeshes.clear(); worldBlocks.clear();
+      Object.entries(msg.blocks || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setBlockLocal(x, y, z, v.type, v.dir || 0); });
+      remotePlayers.forEach(rp => scene.remove(rp.mesh)); remotePlayers.clear();
+      Object.values(msg.players || {}).forEach(upsertRemotePlayer);
+    } else if (msg.type === 'world_full') {
+      blockMeshes.forEach(m => scene.remove(m)); blockMeshes.clear(); worldBlocks.clear();
+      Object.entries(msg.blocks || {}).forEach(([k, v]) => { const [x, y, z] = k.split(',').map(Number); setBlockLocal(x, y, z, v.type, v.dir || 0); });
+      showToast('🌍 Мир загружен!');
+    } else if (msg.type === 'block_set') { setBlockLocal(msg.x, msg.y, msg.z, msg.block, msg.dir || 0); }
+    else if (msg.type === 'block_remove') { removeBlockLocal(msg.x, msg.y, msg.z); }
+    else if (msg.type === 'player_join' || msg.type === 'player_update') { upsertRemotePlayer(msg.player); }
+    else if (msg.type === 'player_move') { const rp = remotePlayers.get(msg.id); if (rp) { rp.targetPos.set(msg.x, msg.y, msg.z); rp.targetYaw = msg.yaw; } }
+    else if (msg.type === 'player_leave') { const rp = remotePlayers.get(msg.id); if (rp) { scene.remove(rp.mesh); remotePlayers.delete(msg.id); } }
+    else if (msg.type === 'chat') {
+      const log = document.getElementById('chat-log'), line = document.createElement('div');
+      line.className = 'chat-msg'; line.textContent = `[${msg.name}${msg.race ? ' • ' + msg.race : ''}]: ${msg.text}`;
+      log.appendChild(line); log.scrollTop = log.scrollHeight;
+    }
+  };
+}
+connectWS();
+setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
+const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0 };
+const playerPos = new THREE.Vector3(0, 7, 0), playerVel = new THREE.Vector3(0, 0, 0);
+let yaw = 0, pitch = 0, onGround = false, selectedSlot = 0, buildRot = 0, seatedPos = null;
+const keys = {};
+
+function showToast(txt) {
+  const t = document.getElementById('toast'); t.textContent = txt; t.style.opacity = '1';
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.style.opacity = '0', 2200);
+}
+
+const hotbarEl = document.getElementById('hotbar');
+function renderHotbar() {
+  hotbarEl.innerHTML = '';
+  hotbar.forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'slot' + (i === selectedSlot ? ' active' : '');
+    d.innerHTML = `<span class="slot-num">${i + 1}</span><div class="slot-icon" style="background:${it.hex}"></div>${it.name}`;
+    d.onclick = () => { selectedSlot = i; renderHotbar(); }; hotbarEl.appendChild(d);
+  });
+}
+renderHotbar();
+
+const invGridEl = document.getElementById('inv-grid');
+ALL_ITEMS.forEach(item => {
+  const card = document.createElement('div'); card.className = 'inv-item';
+  card.innerHTML = `<div class="slot-icon" style="background:${item.hex};width:30px;height:30px;"></div><span>${item.name}</span>`;
+  card.onclick = () => { hotbar[selectedSlot] = item; renderHotbar(); showToast(`Слот #${selectedSlot + 1}: ${item.name}`); };
+  invGridEl.appendChild(card);
+});
+
+function isSolid(x, y, z) { const b = worldBlocks.get(`${Math.round(x)},${Math.round(y)},${Math.round(z)}`); return b && b.type !== 'water'; }
+function collidesWithScale(px, py, pz) {
+  const s = playerStats.scale, r = 0.36 * s, totalH = 1.92 * s;
+  for (let h = 0.25; h <= totalH; h += 0.45) {
+    for (const ox of [-r, r]) for (const oz of [-r, r]) if (isSolid(px + ox, py + h, pz + oz)) return true;
+  }
+  return false;
+}
+let driveTimer = 0;
+function updatePhysics(dt) {
+  if (seatedPos) {
+    const seatBlock = worldBlocks.get(`${seatedPos.x},${seatedPos.y},${seatedPos.z}`);
+    if (!seatBlock || seatBlock.type !== 'seat' || keys['ShiftLeft'] || keys['ShiftRight']) { seatedPos = null; showToast('Вы вышли из транспорта'); return; }
+    playerPos.set(seatedPos.x, seatedPos.y + 0.6, seatedPos.z); playerVel.set(0, 0, 0); driveTimer += dt;
+    const fwd = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+    if (fwd !== 0 && driveTimer > 0.16 && ws && ws.readyState === 1) {
+      driveTimer = 0;
+      const dx = Math.round(-Math.sin(yaw) * fwd), dz = Math.round(-Math.cos(yaw) * fwd);
+      if (dx || dz) { ws.send(JSON.stringify({ type: 'move_contraption', x: seatedPos.x, y: seatedPos.y, z: seatedPos.z, dx, dz })); seatedPos.x += dx; seatedPos.z += dz; }
+    }
+    return;
+  }
+
+  const isSprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);
+  const spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0);
+  camera.fov += ((isSprinting ? 83 : 74) - camera.fov) * 10 * dt; camera.updateProjectionMatrix();
+
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), move = new THREE.Vector3();
+  if (keys['KeyW']) move.add(forward); if (keys['KeyS']) move.sub(forward); if (keys['KeyD']) move.add(right); if (keys['KeyA']) move.sub(right);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
+
+  const under = worldBlocks.get(`${Math.round(playerPos.x)},${Math.round(playerPos.y - 0.6)},${Math.round(playerPos.z)}`);
+  if (under && under.type === 'conveyor') { const cDirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], [cx, cz] = cDirs[under.dir % 4]; move.x += cx * 4.2; move.z += cz * 4.2; }
+
+  playerVel.x = move.x; playerVel.z = move.z; playerVel.y -= 22.0 * dt;
+  if (keys['Space'] && onGround) { playerVel.y = 8.4 * playerStats.jump; onGround = false; }
+
+  playerPos.x += playerVel.x * dt; if (collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= playerVel.x * dt;
+  playerPos.z += playerVel.z * dt; if (collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= playerVel.z * dt;
+  playerPos.y += playerVel.y * dt;
+  if (playerVel.y > 0 && collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) { playerPos.y -= playerVel.y * dt; playerVel.y = 0; }
+  if (isSolid(playerPos.x, playerPos.y, playerPos.z)) { playerPos.y = Math.round(playerPos.y) + 0.5; playerVel.y = 0; onGround = true; } else { onGround = false; }
+  if (playerPos.y < -25) { playerPos.set(0, 8, 0); playerVel.set(0, 0, 0); }
+}
+
+const raycaster = new THREE.Raycaster(); raycaster.far = 10;
+const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
+scene.add(highlightBox);
+function getAimHit() { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); const hits = raycaster.intersectObjects(Array.from(blockMeshes.values()), false); return hits[0] || null; }
+let chosenRace = 'human';
+document.querySelectorAll('.race-card').forEach(card => {
+  card.onclick = () => {
+    document.querySelectorAll('.race-card').forEach(c => c.classList.remove('selected')); card.classList.add('selected');
+    chosenRace = card.dataset.race; const p = RACE_PRESETS[chosenRace];
+    document.getElementById('ed-racename').value = p.name; document.getElementById('ed-skin').value = p.skin;
+    document.getElementById('ed-eyes').value = p.eyes; document.getElementById('ed-shirt').value = p.shirt;
+    document.getElementById('ed-acccolor').value = p.accColor; chosenAcc = p.headgear;
+    document.querySelectorAll('.acc-card').forEach(a => a.classList.toggle('selected', a.dataset.acc === chosenAcc));
+    document.getElementById('ed-hp').value = p.hp; document.getElementById('ed-spd').value = p.speed;
+    document.getElementById('ed-jmp').value = p.jump; document.getElementById('ed-scl').value = p.scale;
+    updateEditorLabels(); refreshPreviewModel();
+  };
+});
+document.querySelectorAll('.acc-card').forEach(card => {
+  card.onclick = () => { document.querySelectorAll('.acc-card').forEach(c => c.classList.remove('selected')); card.classList.add('selected'); chosenAcc = card.dataset.acc; refreshPreviewModel(); };
+});
+document.querySelectorAll('[data-body]').forEach(btn => {
+  btn.onclick = () => {
+    const b = BODY_PRESETS[btn.dataset.body];
+    document.getElementById('ed-shoulders').value = b.shoulders; document.getElementById('ed-hips').value = b.hips;
+    document.getElementById('ed-arms').value = b.arms; document.getElementById('ed-legs').value = b.legs;
+    document.getElementById('ed-chest').value = b.chest; updateEditorLabels(); refreshPreviewModel();
+  };
+});
+function updateEditorLabels() {
+  document.getElementById('lbl-hp').textContent = document.getElementById('ed-hp').value; document.getElementById('lbl-spd').textContent = document.getElementById('ed-spd').value;
+  document.getElementById('lbl-jmp').textContent = document.getElementById('ed-jmp').value; document.getElementById('lbl-scl').textContent = document.getElementById('ed-scl').value;
+  document.getElementById('lbl-sh').textContent = document.getElementById('ed-shoulders').value; document.getElementById('lbl-hip').textContent = document.getElementById('ed-hips').value;
+  document.getElementById('lbl-arm').textContent = document.getElementById('ed-arms').value; document.getElementById('lbl-leg').textContent = document.getElementById('ed-legs').value;
+  document.getElementById('lbl-chest').textContent = document.getElementById('ed-chest').value;
+}
+['ed-skin','ed-eyes','ed-shirt','ed-acccolor','ed-hp','ed-spd','ed-jmp','ed-scl','ed-shoulders','ed-hips','ed-arms','ed-legs','ed-chest'].forEach(id => {
+  document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
+});
+function isAnyModalOpen() {
+  return document.getElementById('editor-modal').style.display !== 'none' || document.getElementById('settings-modal').style.display !== 'none' || document.getElementById('inv-modal').style.display !== 'none';
+}
+document.getElementById('apply-profile-btn').onclick = () => {
+  lastProfilePayload = {
+    type: 'set_profile', name: document.getElementById('ed-name').value, race: chosenRace, customRaceName: document.getElementById('ed-racename').value,
+    maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value),
+    jump: parseFloat(document.getElementById('ed-jmp').value), scale: parseFloat(document.getElementById('ed-scl').value), appearance: getCurrentAppearance()
+  };
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(lastProfilePayload));
+  document.getElementById('editor-modal').style.display = 'none'; renderer.domElement.requestPointerLock();
+};
+function openInventory() { document.exitPointerLock(); document.getElementById('inv-target-slot').textContent = selectedSlot + 1; document.getElementById('inv-modal').style.display = 'flex'; }
+document.getElementById('open-inv-btn').onclick = openInventory;
+document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+document.getElementById('open-editor-btn').onclick = () => { document.exitPointerLock(); document.getElementById('editor-modal').style.display = 'flex'; prevRenderer.setSize(prevBox.clientWidth || 300, 175); refreshPreviewModel(); };
+document.getElementById('open-settings-btn').onclick = () => { document.exitPointerLock(); document.getElementById('settings-modal').style.display = 'flex'; };
+document.getElementById('close-settings-btn').onclick = () => { document.getElementById('settings-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+document.getElementById('set-dist').oninput = (e) => { renderDistance = parseInt(e.target.value, 10); document.getElementById('lbl-dist').textContent = renderDistance; scene.fog.near = renderDistance * 0.4; scene.fog.far = renderDistance; };
+document.getElementById('btn-download-world').onclick = () => {
+  const list = Array.from(worldBlocks.entries()).map(([k, v]) => { const [x, y, z] = k.split(',').map(Number); return { x, y, z, type: v.type, dir: v.dir || 0 }; });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ blocks: list })], { type: 'application/json' }));
+  a.download = `cubes2_world_${new Date().toISOString().slice(0,10)}.json`; a.click(); showToast('💾 Мир сохранён в файл!');
+};
+document.getElementById('inp-upload-world').onchange = (e) => {
+  const file = e.target.files[0]; if (!file) return; const r = new FileReader();
+  r.onload = () => { try { const data = JSON.parse(r.result); if (Array.isArray(data.blocks) && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'load_world_file', blocks: data.blocks })); } catch { showToast('❌ Ошибка файла'); } };
+  r.readAsText(file);
+};
+document.addEventListener('wheel', (e) => {
+  if (isAnyModalOpen()) return;
+  const dir = e.deltaY > 0 ? 1 : -1;
+  selectedSlot = (selectedSlot + dir + hotbar.length) % hotbar.length;
+  renderHotbar();
+}, { passive: true });
+
+function toggleChat() {
+  const chatInp = document.getElementById('chat-input');
+  if (chatInp.style.display === 'block') {
+    if (chatInp.value.trim() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chat', text: chatInp.value.trim() }));
+    chatInp.value = ''; chatInp.style.display = 'none';
+    if (!isAnyModalOpen()) renderer.domElement.requestPointerLock();
+  } else { document.exitPointerLock(); chatInp.style.display = 'block'; chatInp.focus(); }
+}
+document.getElementById('open-chat-btn').onclick = toggleChat;
+
+renderer.domElement.onclick = () => { if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); };
+window.addEventListener('mousemove', (e) => { if (document.pointerLockElement !== renderer.domElement) return; yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)); });
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousedown', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  const item = hotbar[selectedSlot];
+  if (e.button === 0 && item.id === 'sword') {
+    const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const atk = playerPos.clone().addScaledVector(dir, 1.8);
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: atk.x, y: atk.y, z: atk.z, damage: 25 }));
+    showToast('⚔️ Удар мечом!'); return;
+  }
+  const hit = getAimHit(); if (!hit) return;
+  const bx = Math.round(hit.object.position.x), by = Math.round(hit.object.position.y), bz = Math.round(hit.object.position.z);
+  if (e.button === 0) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'break_block', x: bx, y: by, z: bz })); }
+  else if (e.button === 2 && item.id !== 'sword') { const n = hit.face.normal; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'place_block', x: bx + Math.round(n.x), y: by + Math.round(n.y), z: bz + Math.round(n.z), block: item.id, dir: buildRot })); }
+});
+
+window.addEventListener('keydown', (e) => {
+  const chatInp = document.getElementById('chat-input');
+  if (e.code === 'Enter') { toggleChat(); return; }
+  if (chatInp.style.display === 'block') return;
+  if (e.code === 'KeyT') { e.preventDefault(); toggleChat(); return; }
+  if (e.code === 'KeyB' || e.code === 'KeyI') {
+    if (document.getElementById('inv-modal').style.display === 'flex') { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); }
+    else if (!isAnyModalOpen()) openInventory();
+    return;
+  }
+  keys[e.code] = true;
+  if (e.code === 'KeyR') { buildRot = (buildRot + 1) % 4; showToast(`🔄 Поворот: ${buildRot * 90}°`); }
+  if (e.code === 'KeyE') {
+    if (seatedPos) { seatedPos = null; showToast('Вы вышли из транспорта'); return; }
+    const hit = getAimHit(); if (!hit) return;
+    const bx = Math.round(hit.object.position.x), by = Math.round(hit.object.position.y), bz = Math.round(hit.object.position.z);
+    const b = worldBlocks.get(`${bx},${by},${bz}`);
+    if (b && b.type === 'seat') { seatedPos = { x: bx, y: by, z: bz }; showToast('🚗 За рулём! W/S — ехать, E или Shift — выйти'); }
+    else if (b && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'activate_block', x: bx, y: by, z: bz }));
+  }
+  if (e.code.startsWith('Digit')) { const idx = parseInt(e.code.replace('Digit', ''), 10) - 1; if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); } }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+let lastT = performance.now(), syncT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (previewModel && document.getElementById('editor-modal').style.display !== 'none') { previewModel.rotation.y += dt * 1.4; prevRenderer.render(prevScene, prevCam); }
+  updatePhysics(dt);
+  camera.position.set(playerPos.x, playerPos.y + 1.68 * playerStats.scale, playerPos.z);
+  camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+  remotePlayers.forEach(rp => { rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12)); rp.mesh.rotation.y = rp.targetYaw; });
+  const hit = getAimHit(); if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
+  syncT += dt;
+  if (syncT > 0.08 && ws && ws.readyState === 1) { syncT = 0; ws.send(JSON.stringify({ type: 'move', x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw, pitch })); }
+  renderer.render(scene, camera);
+}
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
