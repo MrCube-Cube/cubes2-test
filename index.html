@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CUBES 2 — RP & Sandbox v2.2</title>
+<title>CUBES 2 — RP & Wings v2.4</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', sans-serif; }
   body { overflow: hidden; background: #60a5fa; color: #f8fafc; }
@@ -32,7 +32,7 @@
   .chat-msg { background: rgba(15,23,42,0.62); padding: 3px 8px; border-radius: 6px; width: fit-content; max-width: 100%; word-break: break-word; }
   #chat-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #38bdf8; background: rgba(15,23,42,0.95); color: #fff; display: none; pointer-events: auto; }
   .modal { position: fixed; inset: 0; background: rgba(2,6,23,0.8); display: flex; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(6px); }
-  .panel { background: #1e293b; border: 1px solid #475569; border-radius: 16px; padding: 18px; width: 95%; max-width: 820px; max-height: 92vh; overflow-y: auto; }
+  .panel { background: #1e293b; border: 1px solid #475569; border-radius: 16px; padding: 18px; width: 95%; max-width: 840px; max-height: 92vh; overflow-y: auto; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   label { display: block; font-size: 11px; color: #cbd5e1; margin-top: 6px; }
   input[type="text"], select, input[type="range"] { width: 100%; margin-top: 3px; padding: 6px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 12px; }
@@ -54,6 +54,7 @@
   <div class="pill"><div id="hp-bar-wrap"><div id="hp-bar"></div></div></div>
   <div class="pill" id="net-status">🟢 Онлайн</div>
   <div class="pill" id="race-badge">Раса: Человек</div>
+  <div class="pill" id="flight-badge" style="display:none;border-color:#38bdf8;">🪽 Полёт (Space/C)</div>
   <button class="btn" id="open-inv-btn">🎒 Инвентарь [B]</button>
   <button class="btn" id="open-editor-btn">🧬 Персонаж</button>
   <button class="btn" id="open-chat-btn">💬 Чат [T]</button>
@@ -62,9 +63,9 @@
 <div id="chat-box"><div id="chat-log"></div><input id="chat-input" type="text" placeholder="Напиши сообщение и жми Enter..."></div>
 <div id="hotbar"></div>
 <div class="modal" id="inv-modal" style="display:none;">
-  <div class="panel" style="max-width:580px;">
+  <div class="panel" style="max-width:620px;">
     <h2>🎒 Креатив-Инвентарь (слот #<span id="inv-target-slot">1</span>)</h2>
-    <p style="font-size:12px;color:#94a3b8;margin-top:4px;">Кликни по любому блоку — он поставится в текущий выбранный слот хотбара!</p>
+    <p style="font-size:12px;color:#94a3b8;margin-top:4px;">Все блоки из КУБОВ 1 и КУБОВ 2 — кликни по блоку, чтобы положить его в выбранный слот!</p>
     <div class="inv-grid" id="inv-grid"></div>
     <button class="btn btn-green" id="close-inv-btn" style="width:100%;margin-top:16px;padding:10px;">Готово (вернуться в игру)</button>
   </div>
@@ -72,7 +73,7 @@
 
 <div class="modal" id="editor-modal">
   <div class="panel">
-    <h2 style="margin-bottom:6px;">🧬 Редактор Персонажа, Рас и Форм</h2>
+    <h2 style="margin-bottom:6px;">🧬 Редактор Персонажа, Рас, Крыльев и Обвесов</h2>
     <div class="race-cards" id="race-list">
       <div class="race-card selected" data-race="human">🧑<br>Человек</div>
       <div class="race-card" data-race="elf">🧝<br>Эльф</div>
@@ -101,7 +102,7 @@
           <div><label>Торс / Одежда</label><input type="color" id="ed-shirt" value="#3b82f6"></div>
           <div><label>Низ / Аксессуары</label><input type="color" id="ed-acccolor" value="#1e293b"></div>
         </div>
-        <label>Аксессуары</label>
+        <label>Аксессуар (🪽 Крылья дают реальный полёт на 2×Space!)</label>
         <div class="acc-grid" id="acc-list">
           <div class="acc-card selected" data-acc="none">❌<br>Нет</div>
           <div class="acc-card" data-acc="elf_ears">👂<br>Уши</div>
@@ -111,6 +112,22 @@
           <div class="acc-card" data-acc="halo">😇<br>Нимб</div>
           <div class="acc-card" data-acc="wings">🪽<br>Крылья</div>
           <div class="acc-card" data-acc="tail">🐉<br>Хвост</div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label>Обвес аксессуара (Акс для акса!)</label>
+            <select id="ed-accmod">
+              <option value="none">Базовый вид</option>
+              <option value="rings">Кольца / Пирсинг</option>
+              <option value="neon">Энерго-окантовка / Руны</option>
+              <option value="spikes">Шипы / Перья</option>
+              <option value="double">Двойной контур</option>
+            </select>
+          </div>
+          <div>
+            <label>Цвет обвеса</label>
+            <input type="color" id="ed-modcolor" value="#38bdf8">
+          </div>
         </div>
         <label>Пресеты телосложения</label>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
@@ -129,7 +146,7 @@
           <div><label>Толщина рук: <span id="lbl-arm">1.0</span>x</label><input type="range" id="ed-arms" min="0.55" max="1.6" step="0.05" value="1.0"></div>
           <div><label>Толщина ног: <span id="lbl-leg">1.0</span>x</label><input type="range" id="ed-legs" min="0.55" max="1.6" step="0.05" value="1.0"></div>
         </div>
-        <label>Грудной рельеф / Бронепластина (без физики): <span id="lbl-chest">0.0</span></label>
+        <label>Нагрудник 45° / Рельеф (без физики): <span id="lbl-chest">0.0</span></label>
         <input type="range" id="ed-chest" min="0.0" max="0.45" step="0.02" value="0.0">
         <div class="grid2">
           <div><label>Здоровье (HP): <span id="lbl-hp">100</span></label><input type="range" id="ed-hp" min="50" max="400" value="100"></div>
@@ -145,14 +162,14 @@
 
 <div class="modal" id="settings-modal" style="display:none;">
   <div class="panel" style="max-width:460px;">
-    <h2>⚙️ Настройки мира и сохранения</h2>
+    <h2>⚙️ Настройки мира (1000×1000×1000) и сохранения</h2>
     <label>Дальность прорисовки (до 1000 блоков): <span id="lbl-dist">220</span> м</label>
     <input type="range" id="set-dist" min="40" max="1000" step="20" value="220">
     <div style="display:flex;gap:10px;margin-top:16px;">
       <button class="btn btn-green" id="btn-download-world" style="flex:1;">💾 Скачать мир (.json)</button>
       <label class="btn" style="flex:1;text-align:center;margin:0;cursor:pointer;">📂 Загрузить мир<input type="file" id="inp-upload-world" accept=".json" style="display:none;"></label>
     </div>
-    <p style="font-size:12px;color:#94a3b8;margin-top:10px;">WASD — ход/руль, Shift — Спринт (или выход из руля), Space — прыжок, Колёсико / 1-9 — слоты, B — инвентарь, E — механизм/руль, R — поворот, T — чат.</p>
+    <p style="font-size:12px;color:#94a3b8;margin-top:10px;">WASD — ход/руль, 2×Space (с крыльями) — полёт (Space вверх / C вниз / наклон мыши — элитры), Shift — Спринт, B — инвентарь, E — механизм/руль, R — поворот, T — чат.</p>
     <button class="btn" id="close-settings-btn" style="width:100%;margin-top:14px;">Закрыть</button>
   </div>
 </div>
@@ -167,32 +184,33 @@
 function initGame() {
 const ALL_ITEMS = [
   { id: 'grass', name: 'Трава', hex: '#4ade80' }, { id: 'dirt', name: 'Земля', hex: '#854d0e' },
-  { id: 'stone', name: 'Камень', hex: '#94a3b8' }, { id: 'cobble', name: 'Булыжник', hex: '#64748b' },
-  { id: 'wood', name: 'Доски', hex: '#d97706' }, { id: 'log', name: 'Бревно', hex: '#78350f' },
-  { id: 'leaves', name: 'Листва', hex: '#16a34a' }, { id: 'sand', name: 'Песок', hex: '#fde047' },
+  { id: 'stone', name: 'Камень', hex: '#94a3b8' }, { id: 'white', name: 'Белый', hex: '#f8fafc' },
+  { id: 'dark', name: 'Тёмный', hex: '#1e293b' }, { id: 'wood', name: 'Доски', hex: '#d97706' },
   { id: 'brick', name: 'Кирпич', hex: '#dc2626' }, { id: 'glass', name: 'Стекло', hex: '#bae6fd' },
-  { id: 'water', name: 'Вода', hex: '#2563eb' }, { id: 'lava', name: 'Лава', hex: '#ea580c' },
-  { id: 'iron', name: 'Железо', hex: '#e2e8f0' }, { id: 'gold', name: 'Золото', hex: '#facc15' },
-  { id: 'diamond', name: 'Алмаз', hex: '#22d3ee' }, { id: 'obsidian', name: 'Обсидиан', hex: '#311042' },
-  { id: 'lamp', name: 'Лампа', hex: '#fef08a' }, { id: 'piston', name: 'Поршень', hex: '#eab308' },
-  { id: 'drill', name: 'Бур', hex: '#ef4444' }, { id: 'conveyor', name: 'Конвейер', hex: '#0284c7' },
-  { id: 'seat', name: 'Руль', hex: '#9333ea' }, { id: 'wheel', name: 'Колесо', hex: '#1e293b' },
-  { id: 'sword', name: 'Меч', hex: '#f43f5e' }
+  { id: 'slime', name: 'Слизь', hex: '#76ff03' }, { id: 'bounce', name: 'Батут', hex: '#ec4899' },
+  { id: 'boost', name: 'Ускор.', hex: '#f97316' }, { id: 'conveyor', name: 'Конвейер', hex: '#0284c7' },
+  { id: 'piston', name: 'Поршень', hex: '#eab308' }, { id: 'wheel', name: 'Колёса', hex: '#0f172a' },
+  { id: 'seat', name: 'Руль 1', hex: '#ff9800' }, { id: 'seat2', name: 'Руль 2.0', hex: '#1de9b6' },
+  { id: 'balloon', name: 'Шар (Вверх)', hex: '#e91e63' }, { id: 'drill', name: 'Бур', hex: '#00bcd4' },
+  { id: 'lift', name: 'Лифт (E)', hex: '#3f51b5' }, { id: 'bearing', name: 'Подшипник', hex: '#009688' },
+  { id: 'magnet', name: 'Магнит', hex: '#d500f9' }, { id: 'water', name: 'Вода', hex: '#2563eb' },
+  { id: 'lava', name: 'Лава', hex: '#ea580c' }, { id: 'diamond', name: 'Алмаз', hex: '#22d3ee' },
+  { id: 'lamp', name: 'Лампа', hex: '#fef08a' }, { id: 'sword', name: 'Меч', hex: '#f43f5e' }
 ];
-const hotbar = [ALL_ITEMS[0], ALL_ITEMS[2], ALL_ITEMS[4], ALL_ITEMS[8], ALL_ITEMS[9], ALL_ITEMS[17], ALL_ITEMS[19], ALL_ITEMS[20], ALL_ITEMS[22]];
+const hotbar = [ALL_ITEMS[0], ALL_ITEMS[2], ALL_ITEMS[8], ALL_ITEMS[9], ALL_ITEMS[12], ALL_ITEMS[13], ALL_ITEMS[14], ALL_ITEMS[16], ALL_ITEMS[25]];
 const RACE_PRESETS = {
   human:  { name: 'Человек',  hp: 100, speed: 1.0,  jump: 1.0,  scale: 1.0,  skin: '#f59e0b', eyes: '#ffffff', shirt: '#3b82f6', accColor: '#1e293b', headgear: 'none' },
   elf:    { name: 'Эльф',     hp: 85,  speed: 1.32, jump: 1.25, scale: 0.96, skin: '#fde047', eyes: '#4ade80', shirt: '#16a34a', accColor: '#fde047', headgear: 'elf_ears' },
   cyborg: { name: 'Киборг',   hp: 150, speed: 1.12, jump: 1.1,  scale: 1.02, skin: '#94a3b8', eyes: '#ef4444', shirt: '#1e293b', accColor: '#ef4444', headgear: 'visor' },
   golem:  { name: 'Голем',    hp: 220, speed: 0.85, jump: 0.9,  scale: 1.25, skin: '#78716c', eyes: '#f97316', shirt: '#44403c', accColor: '#1c1917', headgear: 'horns' },
-  custom: { name: 'Своя раса',hp: 120, speed: 1.1,  jump: 1.1,  scale: 1.0,  skin: '#e2e8f0', eyes: '#c084fc', shirt: '#6366f1', accColor: '#38bdf8', headgear: 'halo' }
+  custom: { name: 'Своя раса',hp: 120, speed: 1.1,  jump: 1.1,  scale: 1.0,  skin: '#e2e8f0', eyes: '#c084fc', shirt: '#6366f1', accColor: '#38bdf8', headgear: 'wings' }
 };
 const BODY_PRESETS = {
   slim:   { shoulders: 0.75, hips: 0.75, arms: 0.65, legs: 0.7,  chest: 0.0 },
   normal: { shoulders: 1.0,  hips: 1.0,  arms: 1.0,  legs: 1.0,  chest: 0.0 },
-  buff:   { shoulders: 1.45, hips: 1.05, arms: 1.45, legs: 1.3,  chest: 0.22 },
-  curvy:  { shoulders: 0.9,  hips: 1.4,  arms: 0.8,  legs: 1.15, chest: 0.36 },
-  tank:   { shoulders: 1.6,  hips: 1.45, arms: 1.55, legs: 1.5,  chest: 0.3 }
+  buff:   { shoulders: 1.5,  hips: 1.05, arms: 1.5,  legs: 1.3,  chest: 0.0 },
+  curvy:  { shoulders: 0.9,  hips: 1.4,  arms: 0.8,  legs: 1.15, chest: 0.34 },
+  tank:   { shoulders: 1.6,  hips: 1.45, arms: 1.55, legs: 1.5,  chest: 0.0 }
 };
 function makePixelTexture(baseHex, accentHex, pattern = 'noise', alpha = 1.0) {
   const c = document.createElement('canvas'); c.width = 16; c.height = 16;
@@ -227,17 +245,21 @@ const matCache = {};
 function getBlockMaterials(type) {
   if (matCache[type]) return matCache[type];
   const map = {
-    dirt: ['#854d0e','#713f12','noise',1], stone: ['#94a3b8','#64748b','noise',1], cobble: ['#64748b','#334155','brick',1],
-    wood: ['#d97706','#92400e','planks',1], log: ['#78350f','#451a03','planks',1], leaves: ['#16a34a','#14532d','noise',0.92],
-    sand: ['#fde047','#eab308','noise',1], brick: ['#dc2626','#f1f5f9','brick',1], glass: ['#bae6fd','#ffffff','glass',0.5],
-    water: ['#2563eb','#60a5fa','noise',0.65], lava: ['#ea580c','#facc15','noise',0.95], iron: ['#e2e8f0','#94a3b8','noise',1],
-    gold: ['#facc15','#ca8a04','noise',1], diamond: ['#22d3ee','#0891b2','noise',1], obsidian: ['#311042','#1e1b4b','noise',1],
-    lamp: ['#fef08a','#ffffff','glass',1], conveyor: ['#1e293b','#38bdf8','conveyor',1], piston: ['#b45309','#facc15','piston',1],
-    drill: ['#991b1b','#f87171','piston',1], seat: ['#7e22ce','#d8b4fe','noise',1], wheel: ['#1e293b','#0f172a','noise',1]
+    dirt: ['#854d0e','#713f12','noise',1], stone: ['#94a3b8','#64748b','noise',1], white: ['#f8fafc','#cbd5e1','noise',1],
+    dark: ['#1e293b','#0f172a','noise',1], wood: ['#d97706','#92400e','planks',1], brick: ['#dc2626','#f1f5f9','brick',1],
+    glass: ['#bae6fd','#ffffff','glass',0.5], slime: ['#76ff03','#64dd17','noise',0.82], bounce: ['#ec4899','#fbcfe8','glass',1],
+    boost: ['#f97316','#fef08a','conveyor',1], conveyor: ['#1e293b','#38bdf8','conveyor',1], wheel: ['#0f172a','#475569','noise',1],
+    seat: ['#ff9800','#fef08a','noise',1], seat2: ['#1de9b6','#0f172a','noise',1], balloon: ['#e91e63','#f48fb1','glass',0.95],
+    drill: ['#00bcd4','#e0f7fa','piston',1], lift: ['#3f51b5','#c5cae9','planks',1], bearing: ['#009688','#b2dfdb','noise',1],
+    magnet: ['#d500f9','#f3e5f5','noise',1], water: ['#2563eb','#60a5fa','noise',0.65], lava: ['#ea580c','#facc15','noise',0.95],
+    diamond: ['#22d3ee','#0891b2','noise',1], lamp: ['#fef08a','#ffffff','glass',1]
   };
   if (type === 'grass') {
     const top = makePixelTexture('#4ade80', '#22c55e'), bot = makePixelTexture('#854d0e', '#713f12'), side = makePixelTexture('#854d0e', '#713f12', 'grass_side');
     matCache[type] = [side, side, top, bot, side, side];
+  } else if (type === 'piston') {
+    const head = makePixelTexture('#facc15', '#b45309', 'planks'), body = makePixelTexture('#475569', '#1e293b', 'piston');
+    matCache[type] = [body, body, body, body, body, head];
   } else if (map[type]) { const [b, a, p, al] = map[type]; matCache[type] = makePixelTexture(b, a, p, al); }
   else { matCache[type] = makePixelTexture('#64748b', '#475569'); }
   return matCache[type];
@@ -247,6 +269,7 @@ function buildCharacterMesh(app, scale = 1.0) {
   const skinMat = new THREE.MeshLambertMaterial({ color: app.skin || '#f59e0b' });
   const shirtMat = new THREE.MeshLambertMaterial({ color: app.shirt || '#3b82f6' });
   const accMat = new THREE.MeshLambertMaterial({ color: app.accColor || '#1e293b' });
+  const modMat = new THREE.MeshBasicMaterial({ color: app.modColor || '#38bdf8' });
   const eyeMat = new THREE.MeshBasicMaterial({ color: app.eyes || '#ffffff' });
   const sh = app.shoulders || 1.0, hip = app.hips || 1.0, armW = app.arms || 1.0, legW = app.legs || 1.0, chestD = app.chest || 0.0;
 
@@ -263,8 +286,10 @@ function buildCharacterMesh(app, scale = 1.0) {
   torso.position.set(0, 1.2, 0); group.add(torso);
 
   if (chestD > 0.02) {
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.84, 0.22, chestD), shirtMat);
-    plate.position.set(0, 1.25, -(chestDepth * 0.5 + chestD * 0.4)); group.add(plate);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(chestW * 0.86, 0.24, chestD), shirtMat);
+    plate.position.set(0, 1.24, -(chestDepth * 0.5 + chestD * 0.28));
+    plate.rotation.x = Math.PI / 4;
+    group.add(plate);
   }
 
   const aw = 0.2 * armW, armGeo = new THREE.BoxGeometry(aw, 0.68, aw), armX = chestW * 0.5 + aw * 0.52;
@@ -277,32 +302,46 @@ function buildCharacterMesh(app, scale = 1.0) {
   const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.04), eyeMat); eyeL.position.set(-0.12, 1.75, -0.265);
   const eyeR = eyeL.clone(); eyeR.position.x = 0.12; group.add(eyeL, eyeR);
 
-  const hg = app.headgear || 'none';
+  const hg = app.headgear || 'none', mod = app.accMod || 'none';
+  let wingL = null, wingR = null;
+
   if (hg === 'elf_ears') {
     const earGeo = new THREE.BoxGeometry(0.16, 0.26, 0.1);
     const eL = new THREE.Mesh(earGeo, accMat); eL.position.set(-0.32, 1.75, 0); eL.rotation.z = 0.4;
     const eR = new THREE.Mesh(earGeo, accMat); eR.position.set(0.32, 1.75, 0); eR.rotation.z = -0.4; group.add(eL, eR);
+    if (mod === 'rings') { const rL = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12), modMat); rL.position.set(-0.36, 1.65, 0); const rR = rL.clone(); rR.position.x = 0.36; group.add(rL, rR); }
   } else if (hg === 'horns') {
     const hGeo = new THREE.BoxGeometry(0.11, 0.34, 0.11);
     const hL = new THREE.Mesh(hGeo, accMat); hL.position.set(-0.2, 2.08, -0.05); hL.rotation.z = 0.25;
     const hR = new THREE.Mesh(hGeo, accMat); hR.position.set(0.2, 2.08, -0.05); hR.rotation.z = -0.25; group.add(hL, hR);
+    if (mod === 'rings' || mod === 'neon') { const bL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.14), modMat); bL.position.set(-0.22, 2.12, -0.05); const bR = bL.clone(); bR.position.x = 0.22; group.add(bL, bR); }
   } else if (hg === 'visor') {
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.1), accMat); visor.position.set(0, 1.75, -0.25); group.add(visor);
+    if (mod !== 'none') { const line = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.05, 0.12), modMat); line.position.set(0, 1.75, -0.255); group.add(line); }
   } else if (hg === 'crown') {
     const crown = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.46), accMat); crown.position.set(0, 2.05, 0); group.add(crown);
+    if (mod !== 'none') { const gem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.5), modMat); gem.position.set(0, 2.06, 0); group.add(gem); }
   } else if (hg === 'halo') {
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.035, 8, 20), accMat); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); group.add(halo);
+    if (mod === 'double' || mod === 'neon') { const h2 = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 8, 20), modMat); h2.rotation.x = Math.PI / 2; h2.position.set(0, 2.18, 0); group.add(h2); }
   } else if (hg === 'wings') {
-    const wGeo = new THREE.BoxGeometry(0.62, 0.72, 0.08);
-    const wL = new THREE.Mesh(wGeo, accMat); wL.position.set(-0.48, 1.15, 0.26); wL.rotation.y = 0.35;
-    const wR = new THREE.Mesh(wGeo, accMat); wR.position.set(0.48, 1.15, 0.26); wR.rotation.y = -0.35; group.add(wL, wR);
+    const wGeo = new THREE.BoxGeometry(0.75, 0.85, 0.08);
+    wingL = new THREE.Mesh(wGeo, accMat); wingL.position.set(-0.52, 1.2, 0.25); wingL.rotation.y = 0.35;
+    wingR = new THREE.Mesh(wGeo, accMat); wingR.position.set(0.52, 1.2, 0.25); wingR.rotation.y = -0.35;
+    if (mod !== 'none') {
+      const trim = new THREE.BoxGeometry(0.78, 0.12, 0.11);
+      const tL = new THREE.Mesh(trim, modMat); tL.position.y = 0.38; wingL.add(tL);
+      const tR = new THREE.Mesh(trim, modMat); tR.position.y = 0.38; wingR.add(tR);
+    }
+    group.add(wingL, wingR);
   } else if (hg === 'tail') {
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.75), accMat); tail.position.set(0, 0.72, 0.48); tail.rotation.x = -0.35; group.add(tail);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.78), accMat); tail.position.set(0, 0.72, 0.5); tail.rotation.x = -0.35; group.add(tail);
+    if (mod !== 'none') { const tip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.22), modMat); tip.position.set(0, 0, 0.42); tail.add(tip); }
   }
+  group.userData = { wingL, wingR };
   group.scale.setScalar(scale);
   return group;
 }
-
 function makeNameTag(name, race, gender) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(10, 6, 236, 52);
@@ -311,6 +350,7 @@ function makeNameTag(name, race, gender) {
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
   spr.scale.set(2.3, 0.58, 1); spr.position.y = 2.4; return spr;
 }
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x60a5fa);
 scene.fog = new THREE.Fog(0x93c5fd, 80, 220);
@@ -346,11 +386,11 @@ function removeBlockLocal(x, y, z) {
   const k = `${x},${y},${z}`; worldBlocks.delete(k);
   const mesh = blockMeshes.get(k); if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
 }
-
 function upsertRemotePlayer(p) {
   if (!p) return;
   if (p.id === selfId) {
     playerStats.hp = p.hp; playerStats.maxHp = p.maxHp; playerStats.speed = p.speed; playerStats.jump = p.jump; playerStats.scale = p.scale;
+    playerStats.hasWings = (p.appearance && p.appearance.headgear === 'wings');
     document.getElementById('hp-bar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     document.getElementById('race-badge').textContent = `Раса: ${p.customRaceName || p.race}`;
     return;
@@ -358,7 +398,7 @@ function upsertRemotePlayer(p) {
   let entry = remotePlayers.get(p.id); if (entry) scene.remove(entry.mesh);
   const app = p.appearance || {}, mesh = buildCharacterMesh(app, p.scale || 1.0);
   mesh.add(makeNameTag(p.name, p.customRaceName, app.gender)); mesh.position.set(p.x, p.y, p.z); scene.add(mesh);
-  remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, data: p });
+  remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, flying: false, data: p });
 }
 
 const prevBox = document.getElementById('preview-box'), prevScene = new THREE.Scene();
@@ -369,11 +409,13 @@ const prevDir = new THREE.DirectionalLight(0xffffff, 0.7); prevDir.position.set(
 const prevRenderer = new THREE.WebGLRenderer({ antialias: true }); prevRenderer.setSize(prevBox.clientWidth || 300, 175);
 prevBox.appendChild(prevRenderer.domElement);
 let previewModel = null, chosenAcc = 'none';
+
 function getCurrentAppearance() {
   return {
     gender: document.getElementById('ed-gender').value, skin: document.getElementById('ed-skin').value,
     eyes: document.getElementById('ed-eyes').value, shirt: document.getElementById('ed-shirt').value,
     accColor: document.getElementById('ed-acccolor').value, headgear: chosenAcc,
+    accMod: document.getElementById('ed-accmod').value, modColor: document.getElementById('ed-modcolor').value,
     shoulders: parseFloat(document.getElementById('ed-shoulders').value), hips: parseFloat(document.getElementById('ed-hips').value),
     arms: parseFloat(document.getElementById('ed-arms').value), legs: parseFloat(document.getElementById('ed-legs').value),
     chest: parseFloat(document.getElementById('ed-chest').value)
@@ -385,7 +427,6 @@ function refreshPreviewModel() {
   prevScene.add(previewModel);
 }
 refreshPreviewModel();
-
 let ws = null, lastProfilePayload = null;
 function connectWS() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -410,7 +451,7 @@ function connectWS() {
     } else if (msg.type === 'block_set') { setBlockLocal(msg.x, msg.y, msg.z, msg.block, msg.dir || 0); }
     else if (msg.type === 'block_remove') { removeBlockLocal(msg.x, msg.y, msg.z); }
     else if (msg.type === 'player_join' || msg.type === 'player_update') { upsertRemotePlayer(msg.player); }
-    else if (msg.type === 'player_move') { const rp = remotePlayers.get(msg.id); if (rp) { rp.targetPos.set(msg.x, msg.y, msg.z); rp.targetYaw = msg.yaw; } }
+    else if (msg.type === 'player_move') { const rp = remotePlayers.get(msg.id); if (rp) { rp.targetPos.set(msg.x, msg.y, msg.z); rp.targetYaw = msg.yaw; rp.flying = !!msg.flying; } }
     else if (msg.type === 'player_leave') { const rp = remotePlayers.get(msg.id); if (rp) { scene.remove(rp.mesh); remotePlayers.delete(msg.id); } }
     else if (msg.type === 'chat') {
       const log = document.getElementById('chat-log'), line = document.createElement('div');
@@ -421,9 +462,10 @@ function connectWS() {
 }
 connectWS();
 setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
-const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0 };
+const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
 const playerPos = new THREE.Vector3(0, 7, 0), playerVel = new THREE.Vector3(0, 0, 0);
 let yaw = 0, pitch = 0, onGround = false, selectedSlot = 0, buildRot = 0, seatedPos = null;
+let isFlying = false, lastSpaceTime = 0, glideSpeed = 12.0;
 const keys = {};
 
 function showToast(txt) {
@@ -460,29 +502,61 @@ function collidesWithScale(px, py, pz) {
 }
 let driveTimer = 0;
 function updatePhysics(dt) {
+  document.getElementById('flight-badge').style.display = isFlying ? 'block' : 'none';
   if (seatedPos) {
+    isFlying = false;
     const seatBlock = worldBlocks.get(`${seatedPos.x},${seatedPos.y},${seatedPos.z}`);
-    if (!seatBlock || seatBlock.type !== 'seat' || keys['ShiftLeft'] || keys['ShiftRight']) { seatedPos = null; showToast('Вы вышли из транспорта'); return; }
+    if (!seatBlock || (seatBlock.type !== 'seat' && seatBlock.type !== 'seat2')) { seatedPos = null; showToast('Вы вышли из транспорта'); return; }
     playerPos.set(seatedPos.x, seatedPos.y + 0.6, seatedPos.z); playerVel.set(0, 0, 0); driveTimer += dt;
     const fwd = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-    if (fwd !== 0 && driveTimer > 0.16 && ws && ws.readyState === 1) {
+    const upDown = (keys['Space'] ? 1 : 0) - (keys['KeyC'] ? 1 : 0);
+    if ((fwd !== 0 || upDown !== 0) && driveTimer > 0.14 && ws && ws.readyState === 1) {
       driveTimer = 0;
-      const dx = Math.round(-Math.sin(yaw) * fwd), dz = Math.round(-Math.cos(yaw) * fwd);
-      if (dx || dz) { ws.send(JSON.stringify({ type: 'move_contraption', x: seatedPos.x, y: seatedPos.y, z: seatedPos.z, dx, dz })); seatedPos.x += dx; seatedPos.z += dz; }
+      const dx = fwd !== 0 ? Math.round(-Math.sin(yaw) * fwd) : 0;
+      const dz = fwd !== 0 ? Math.round(-Math.cos(yaw) * fwd) : 0;
+      if (dx || upDown || dz) {
+        ws.send(JSON.stringify({ type: 'move_contraption', x: seatedPos.x, y: seatedPos.y, z: seatedPos.z, dx, dy: upDown, dz }));
+        seatedPos.x += dx; seatedPos.y += upDown; seatedPos.z += dz;
+      }
     }
     return;
   }
 
+  if (isFlying && playerStats.hasWings) {
+    const boost = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.65 : 1.0;
+    glideSpeed = Math.max(7.0, Math.min(28.0, glideSpeed - Math.sin(pitch) * 16.0 * dt));
+    const lookDir = new THREE.Vector3(); camera.getWorldDirection(lookDir);
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const move = new THREE.Vector3();
+    if (keys['KeyW']) move.addScaledVector(lookDir, glideSpeed * boost);
+    if (keys['KeyS']) move.addScaledVector(lookDir, -8.0);
+    if (keys['KeyD']) move.addScaledVector(right, 9.0);
+    if (keys['KeyA']) move.addScaledVector(right, -9.0);
+    if (keys['Space']) move.y += 10.5 * playerStats.jump;
+    if (keys['KeyC']) move.y -= 10.5;
+    if (!keys['KeyW'] && !keys['Space'] && !keys['KeyC']) move.y -= 1.6;
+
+    camera.fov += ((80 + (glideSpeed - 12) * 0.7) - camera.fov) * 8 * dt; camera.updateProjectionMatrix();
+    playerPos.x += move.x * dt; if (collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= move.x * dt;
+    playerPos.z += move.z * dt; if (collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= move.z * dt;
+    playerPos.y += move.y * dt;
+    if (isSolid(playerPos.x, playerPos.y, playerPos.z)) {
+      playerPos.y = Math.round(playerPos.y) + 0.5; isFlying = false; onGround = true; showToast('🪽 Приземление');
+    }
+    return;
+  } else { isFlying = false; }
+
   const isSprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);
-  const spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0);
+  let spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0);
   camera.fov += ((isSprinting ? 83 : 74) - camera.fov) * 10 * dt; camera.updateProjectionMatrix();
+
+  const under = worldBlocks.get(`${Math.round(playerPos.x)},${Math.round(playerPos.y - 0.6)},${Math.round(playerPos.z)}`);
+  if (under && under.type === 'boost') spd *= 2.1;
 
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), move = new THREE.Vector3();
   if (keys['KeyW']) move.add(forward); if (keys['KeyS']) move.sub(forward); if (keys['KeyD']) move.add(right); if (keys['KeyA']) move.sub(right);
   if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
-
-  const under = worldBlocks.get(`${Math.round(playerPos.x)},${Math.round(playerPos.y - 0.6)},${Math.round(playerPos.z)}`);
-  if (under && under.type === 'conveyor') { const cDirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], [cx, cz] = cDirs[under.dir % 4]; move.x += cx * 4.2; move.z += cz * 4.2; }
+  if (under && under.type === 'conveyor') { const cDirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], [cx, cz] = cDirs[under.dir % 4]; move.x += cx * 4.5; move.z += cz * 4.5; }
 
   playerVel.x = move.x; playerVel.z = move.z; playerVel.y -= 22.0 * dt;
   if (keys['Space'] && onGround) { playerVel.y = 8.4 * playerStats.jump; onGround = false; }
@@ -491,8 +565,13 @@ function updatePhysics(dt) {
   playerPos.z += playerVel.z * dt; if (collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= playerVel.z * dt;
   playerPos.y += playerVel.y * dt;
   if (playerVel.y > 0 && collidesWithScale(playerPos.x, playerPos.y, playerPos.z)) { playerPos.y -= playerVel.y * dt; playerVel.y = 0; }
-  if (isSolid(playerPos.x, playerPos.y, playerPos.z)) { playerPos.y = Math.round(playerPos.y) + 0.5; playerVel.y = 0; onGround = true; } else { onGround = false; }
-  if (playerPos.y < -25) { playerPos.set(0, 8, 0); playerVel.set(0, 0, 0); }
+  if (isSolid(playerPos.x, playerPos.y, playerPos.z)) {
+    const landed = worldBlocks.get(`${Math.round(playerPos.x)},${Math.round(playerPos.y)},${Math.round(playerPos.z)}`);
+    playerPos.y = Math.round(playerPos.y) + 0.5;
+    if (landed && landed.type === 'bounce') { playerVel.y = 17.5 * playerStats.jump; onGround = false; }
+    else { playerVel.y = 0; onGround = true; }
+  } else { onGround = false; }
+  if (playerPos.y < -520) { playerPos.set(0, 8, 0); playerVel.set(0, 0, 0); }
 }
 
 const raycaster = new THREE.Raycaster(); raycaster.far = 10;
@@ -531,9 +610,11 @@ function updateEditorLabels() {
   document.getElementById('lbl-arm').textContent = document.getElementById('ed-arms').value; document.getElementById('lbl-leg').textContent = document.getElementById('ed-legs').value;
   document.getElementById('lbl-chest').textContent = document.getElementById('ed-chest').value;
 }
-['ed-skin','ed-eyes','ed-shirt','ed-acccolor','ed-hp','ed-spd','ed-jmp','ed-scl','ed-shoulders','ed-hips','ed-arms','ed-legs','ed-chest'].forEach(id => {
+['ed-skin','ed-eyes','ed-shirt','ed-acccolor','ed-modcolor','ed-hp','ed-spd','ed-jmp','ed-scl','ed-shoulders','ed-hips','ed-arms','ed-legs','ed-chest'].forEach(id => {
   document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
 });
+document.getElementById('ed-accmod').onchange = refreshPreviewModel;
+
 function isAnyModalOpen() {
   return document.getElementById('editor-modal').style.display !== 'none' || document.getElementById('settings-modal').style.display !== 'none' || document.getElementById('inv-modal').style.display !== 'none';
 }
@@ -608,6 +689,15 @@ window.addEventListener('keydown', (e) => {
     else if (!isAnyModalOpen()) openInventory();
     return;
   }
+  if (e.code === 'Space' && !e.repeat && playerStats.hasWings && !seatedPos) {
+    const now = performance.now();
+    if (!onGround && now - lastSpaceTime < 320) {
+      isFlying = !isFlying;
+      glideSpeed = 13.0;
+      showToast(isFlying ? '🪽 Режим полёта включён! (Space вверх, C вниз, наклон мыши — элитры)' : '🪽 Полёт выключен');
+    }
+    lastSpaceTime = now;
+  }
   keys[e.code] = true;
   if (e.code === 'KeyR') { buildRot = (buildRot + 1) % 4; showToast(`🔄 Поворот: ${buildRot * 90}°`); }
   if (e.code === 'KeyE') {
@@ -615,7 +705,7 @@ window.addEventListener('keydown', (e) => {
     const hit = getAimHit(); if (!hit) return;
     const bx = Math.round(hit.object.position.x), by = Math.round(hit.object.position.y), bz = Math.round(hit.object.position.z);
     const b = worldBlocks.get(`${bx},${by},${bz}`);
-    if (b && b.type === 'seat') { seatedPos = { x: bx, y: by, z: bz }; showToast('🚗 За рулём! W/S — ехать, E или Shift — выйти'); }
+    if (b && (b.type === 'seat' || b.type === 'seat2')) { seatedPos = { x: bx, y: by, z: bz }; showToast('🚗 За рулём! W/S — ехать, Space/C — высота, E — выйти'); }
     else if (b && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'activate_block', x: bx, y: by, z: bz }));
   }
   if (e.code.startsWith('Digit')) { const idx = parseInt(e.code.replace('Digit', ''), 10) - 1; if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); } }
@@ -630,10 +720,17 @@ function loop(now) {
   updatePhysics(dt);
   camera.position.set(playerPos.x, playerPos.y + 1.68 * playerStats.scale, playerPos.z);
   camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
-  remotePlayers.forEach(rp => { rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12)); rp.mesh.rotation.y = rp.targetYaw; });
+  remotePlayers.forEach(rp => {
+    rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12)); rp.mesh.rotation.y = rp.targetYaw;
+    const ud = rp.mesh.userData;
+    if (ud && ud.wingL && ud.wingR) {
+      const flap = rp.flying ? Math.sin(now * 0.012) * 0.45 + 0.5 : 0.35;
+      ud.wingL.rotation.y = flap; ud.wingR.rotation.y = -flap;
+    }
+  });
   const hit = getAimHit(); if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
   syncT += dt;
-  if (syncT > 0.08 && ws && ws.readyState === 1) { syncT = 0; ws.send(JSON.stringify({ type: 'move', x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw, pitch })); }
+  if (syncT > 0.08 && ws && ws.readyState === 1) { syncT = 0; ws.send(JSON.stringify({ type: 'move', x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw, pitch, flying: isFlying })); }
   renderer.render(scene, camera);
 }
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
