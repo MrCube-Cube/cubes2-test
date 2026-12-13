@@ -9,16 +9,21 @@ def spawn_mob(mob_type, x, y, z):
     if len(mobs) >= 24:
         return
     mid = str(random.randint(10000, 99999))
-    hp = 80 if mob_type == "blaze2" else 35
+    hp = 180 if mob_type == "blaze2" else (60 if mob_type == "blaze" else 35)
     mobs[mid] = {
         "type": mob_type,
         "x": float(x),
         "y": float(y) + 1.5,
         "z": float(z),
+        "vy": 0.0,
         "hp": hp,
         "max_hp": hp,
         "cd": 1.0
     }
+
+def is_solid_mob(x, y, z):
+    b = get_block(round(x), round(y), round(z))
+    return b is not None and b.get("type") not in ("water", "lava")
 
 async def step_mobs(dt, players, broadcast):
     if mobs and players:
@@ -33,10 +38,10 @@ async def step_mobs(dt, players, broadcast):
             if not nearest_p:
                 continue
 
-            if m["type"] == "blaze2":
+            if m["type"] in ("blaze", "blaze2"):
                 ground_y = m["y"]
                 for gy in range(int(m["y"]) + 3, int(m["y"]) - 18, -1):
-                    if get_block(round(m["x"]), gy, round(m["z"])):
+                    if is_solid_mob(m["x"], gy, m["z"]):
                         ground_y = gy + 2.5
                         break
                 target_y = max(ground_y, nearest_p["y"] + 2.2)
@@ -45,30 +50,55 @@ async def step_mobs(dt, players, broadcast):
                     ang = math.atan2(m["z"] - nearest_p["z"], m["x"] - nearest_p["x"])
                     m["x"] += math.cos(ang) * 2.8 * dt
                     m["z"] += math.sin(ang) * 2.8 * dt
-                elif min_dist < 26:
+                elif min_dist < 28:
                     ang = math.atan2(nearest_p["z"] - m["z"], nearest_p["x"] - m["x"])
-                    m["x"] += math.cos(ang) * 2.0 * dt
-                    m["z"] += math.sin(ang) * 2.0 * dt
-                if min_dist < 22 and m["cd"] <= 0:
-                    m["cd"] = 2.0
+                    m["x"] += math.cos(ang) * 2.1 * dt
+                    m["z"] += math.sin(ang) * 2.1 * dt
+                if min_dist < 24 and m["cd"] <= 0:
+                    is_boss = (m["type"] == "blaze2")
+                    m["cd"] = 1.6 if is_boss else 2.2
                     dx, dy, dz = nearest_p["x"] - m["x"], (nearest_p["y"] + 1.0) - m["y"], nearest_p["z"] - m["z"]
                     d3 = max(0.1, math.sqrt(dx*dx + dy*dy + dz*dz))
-                    fireballs.append({"x": m["x"], "y": m["y"], "z": m["z"], "vx": (dx/d3)*9.5, "vy": (dy/d3)*9.5, "vz": (dz/d3)*9.5, "life": 3.0})
+                    spreads = (-0.18, 0.0, 0.18) if is_boss else (0.0,)
+                    for sp in spreads:
+                        fireballs.append({
+                            "x": m["x"], "y": m["y"], "z": m["z"],
+                            "vx": (dx/d3 - (dz/d3)*sp) * 10.0,
+                            "vy": (dy/d3) * 10.0,
+                            "vz": (dz/d3 + (dx/d3)*sp) * 10.0,
+                            "dmg": 16 if is_boss else 10,
+                            "life": 3.0
+                        })
 
             elif m["type"] == "wolf":
-                if 1.2 < min_dist < 22:
+                m["vy"] = m.get("vy", 0.0) - 20.0 * dt
+                ny = m["y"] + m["vy"] * dt
+                on_g = False
+                if is_solid_mob(m["x"], ny - 0.35, m["z"]):
+                    m["vy"] = 0.0
+                    on_g = True
+                else:
+                    m["y"] = ny
+
+                if 1.1 < min_dist < 26:
                     ang = math.atan2(nearest_p["z"] - m["z"], nearest_p["x"] - m["x"])
-                    m["x"] += math.cos(ang) * 3.4 * dt
-                    m["z"] += math.sin(ang) * 3.4 * dt
-                    if get_block(round(m["x"]), round(m["y"]), round(m["z"])):
-                        m["y"] += 1.0
-                if min_dist <= 1.5 and m["cd"] <= 0:
-                    m["cd"] = 1.2
-                    nearest_p["hp"] = max(0, nearest_p["hp"] - 10)
+                    vx, vz = math.cos(ang) * 3.8, math.sin(ang) * 3.8
+                    nx, nz = m["x"] + vx * dt, m["z"] + vz * dt
+                    if is_solid_mob(nx, m["y"] + 0.1, nz):
+                        if on_g:
+                            m["vy"] = 7.8
+                    else:
+                        m["x"], m["z"] = nx, nz
+
+                if min_dist <= 1.6 and abs(nearest_p["y"] - m["y"]) < 1.8 and m["cd"] <= 0:
+                    m["cd"] = 1.1
+                    nearest_p["hp"] = max(0, nearest_p["hp"] - 12)
+                    resp = False
                     if nearest_p["hp"] == 0:
                         nearest_p["hp"] = nearest_p["maxHp"]
                         nearest_p["x"], nearest_p["y"], nearest_p["z"] = 0.0, 18.0, 0.0
-                    await broadcast({"type": "player_update", "player": nearest_p})
+                        resp = True
+                    await broadcast({"type": "player_update", "player": nearest_p, "respawned": resp})
 
     for fb in list(fireballs):
         fb["x"] += fb["vx"] * dt
@@ -77,13 +107,15 @@ async def step_mobs(dt, players, broadcast):
         fb["life"] -= dt
         hit = False
         for p in players.values():
-            if math.hypot(p["x"] - fb["x"], p["z"] - fb["z"]) < 0.9 and abs((p["y"] + 0.9) - fb["y"]) < 1.2:
-                p["hp"] = max(0, p["hp"] - 12)
+            if math.hypot(p["x"] - fb["x"], p["z"] - fb["z"]) < 0.95 and abs((p["y"] + 0.9) - fb["y"]) < 1.3:
+                p["hp"] = max(0, p["hp"] - fb.get("dmg", 12))
+                resp = False
                 if p["hp"] == 0:
                     p["hp"] = p["maxHp"]
                     p["x"], p["y"], p["z"] = 0.0, 18.0, 0.0
-                await broadcast({"type": "player_update", "player": p})
+                    resp = True
+                await broadcast({"type": "player_update", "player": p, "respawned": resp})
                 hit = True
                 break
-        if hit or fb["life"] <= 0 or get_block(round(fb["x"]), round(fb["y"]), round(fb["z"])):
+        if hit or fb["life"] <= 0 or is_solid_mob(fb["x"], fb["y"], fb["z"]):
             fireballs.remove(fb)
