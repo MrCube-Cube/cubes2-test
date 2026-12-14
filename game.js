@@ -14,10 +14,11 @@ const BESTIARY_CATALOG = [
 
 function initGame() {
   const hotbar = [
-    ALL_ITEMS.at(0), ALL_ITEMS.at(3), ALL_ITEMS.at(9),
-    ALL_ITEMS.at(13), ALL_ITEMS.at(15), ALL_ITEMS.at(22),
-    ALL_ITEMS.at(28), ALL_ITEMS.at(32), ALL_ITEMS.at(38)
-  ];
+    ALL_ITEMS[0], ALL_ITEMS[3], ALL_ITEMS[9],
+    ALL_ITEMS[13], ALL_ITEMS[15], ALL_ITEMS[22],
+    ALL_ITEMS[28], ALL_ITEMS[32], ALL_ITEMS[33]
+  ].filter(Boolean);
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x60a5fa);
   scene.fog = new THREE.Fog(0x93c5fd, 12, 30);
