@@ -163,7 +163,7 @@ function calcTerrainH(x, z) {
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
   if (edgeDist > 410) {
     const t = Math.min(1.0, (edgeDist - 410) / 55.0);
-    const wave = Math.sin(x * 0.04) * 2 + math.cos(z * 0.04) * 2;
+    const wave = Math.sin(x * 0.04) * 2 + Math.cos(z * 0.04) * 2;
     return Math.trunc(-12 * t + wave * (1.0 - t * 0.5));
   }
   const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
