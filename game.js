@@ -49,26 +49,45 @@ function initGame() {
   handSword.visible = false;
 
   const handRod = new THREE.Group();
-  const rodShaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.15, 0.04), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+  const rodShaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.18, 0.04), new THREE.MeshLambertMaterial({ color: 0x92400e }));
   rodShaft.position.y = 0.48;
-  const rodReel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+  const rodReel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.11), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
   rodReel.position.set(0, 0.08, -0.05);
-  handRod.add(rodShaft, rodReel);
+  const rodTip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+  rodTip.position.set(0, 1.08, 0);
+  handRod.add(rodShaft, rodReel, rodTip);
   handRod.position.set(0.55, -0.42, -0.78);
   handRod.rotation.set(-0.55, -0.15, 0.1);
   handRod.visible = false;
 
+  const handSpear = new THREE.Group();
+  const spShaft = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.4, 0.045), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+  spShaft.position.y = 0.52;
+  const spTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 4), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+  spTip.position.y = 1.32;
+  handSpear.add(spShaft, spTip);
+  handSpear.position.set(0.55, -0.42, -0.78);
+  handSpear.rotation.set(-0.78, -0.15, 0.1);
+  handSpear.visible = false;
+
   const handHarpoon = new THREE.Group();
-  const hpShaft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.05), new THREE.MeshLambertMaterial({ color: 0x475569 }));
-  hpShaft.position.y = 0.52;
-  const hpTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 4), new THREE.MeshLambertMaterial({ color: 0x22d3ee }));
-  hpTip.position.y = 1.28;
-  handHarpoon.add(hpShaft, hpTip);
+  const hpBody = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.72, 0.14), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+  hpBody.position.y = 0.25;
+  const hpBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.75, 0.05), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+  hpBarrel.position.y = 0.85;
+  const hpHead = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 4), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+  hpHead.position.y = 1.32;
+  const hpBarbL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+  hpBarbL.position.set(0, 1.16, 0);
+  const hpSpool = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 10), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+  hpSpool.rotation.z = Math.PI / 2;
+  hpSpool.position.set(0, 0.42, -0.09);
+  handHarpoon.add(hpBody, hpBarrel, hpHead, hpBarbL, hpSpool);
   handHarpoon.position.set(0.55, -0.42, -0.78);
   handHarpoon.rotation.set(-0.75, -0.15, 0.1);
   handHarpoon.visible = false;
 
-  camera.add(handSword, handRod, handHarpoon);
+  camera.add(handSword, handRod, handSpear, handHarpoon);
    const handFishSword = new THREE.Group();
   const fsBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
   const fsBelly = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.68), new THREE.MeshLambertMaterial({ color: 0xe0f2fe }));
