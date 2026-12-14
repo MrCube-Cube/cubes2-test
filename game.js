@@ -16,7 +16,7 @@ function initGame() {
   const hotbar = [
     ALL_ITEMS.at(0), ALL_ITEMS.at(3), ALL_ITEMS.at(9),
     ALL_ITEMS.at(13), ALL_ITEMS.at(15), ALL_ITEMS.at(22),
-    ALL_ITEMS.at(28), ALL_ITEMS.at(32), ALL_ITEMS.at(40)
+    ALL_ITEMS.at(28), ALL_ITEMS.at(32), ALL_ITEMS.at(38)
   ];
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x60a5fa);
