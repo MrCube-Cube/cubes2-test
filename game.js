@@ -69,9 +69,39 @@ function initGame() {
   handHarpoon.visible = false;
 
   camera.add(handSword, handRod, handHarpoon);
-  scene.add(camera);
-  let swordSwing = 0;
+   const handFishSword = new THREE.Group();
+  const fsBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+  const fsBelly = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.68), new THREE.MeshLambertMaterial({ color: 0xe0f2fe }));
+  fsBelly.position.y = -0.12;
+  const fsNose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.58, 4), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+  fsNose.rotation.x = -Math.PI / 2;
+  fsNose.position.z = -0.62;
+  const fsFin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.2), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+  fsFin.position.set(0, 0.2, 0.05);
+  handFishSword.add(fsBody, fsBelly, fsNose, fsFin);
+  handFishSword.position.set(0.55, -0.42, -0.82);
+  handFishSword.visible = false;
 
+  const handManta = new THREE.Group();
+  const mtWing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.55), new THREE.MeshLambertMaterial({ color: 0x4f46e5 }));
+  const mtBelly = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.03, 0.45), new THREE.MeshLambertMaterial({ color: 0xe0e7ff }));
+  mtBelly.position.y = -0.03;
+  const mtTail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.52), new THREE.MeshLambertMaterial({ color: 0x312e81 }));
+  mtTail.position.z = 0.48;
+  handManta.add(mtWing, mtBelly, mtTail);
+  handManta.position.set(0.45, -0.35, -0.85);
+  handManta.visible = false;
+
+  camera.add(handFishSword, handManta);
+  scene.add(camera);
+
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc }));
+  fishingLine.visible = false;
+  fishingLine.frustumCulled = false;
+  scene.add(fishingLine);
+
+  let swordSwing = 0;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const worldMods = new Map();
   const blockMeshes = new Map();
@@ -93,6 +123,7 @@ function initGame() {
     if (worldMods.has(k)) return worldMods.get(k);
     return getBaseBlock(x, y, z);
   }
+
   function syncBlockMesh(x, y, z) {
     const k = `${x},${y},${z}`;
     const b = getBlockAt(x, y, z);
@@ -160,9 +191,8 @@ function initGame() {
           continue;
         }
         const h = calcTerrainH(x, z);
-        if (h <= -4) {
-          const topLiquidY = h <= -11 ? -11 : -4;
-          if (!blockMeshes.has(`${x},${topLiquidY},${z}`) && !worldMods.has(`${x},${topLiquidY},${z}`)) syncBlockMesh(x, topLiquidY, z);
+        if (h <= -5) {
+          if (!blockMeshes.has(`${x},-5,${z}`) && !worldMods.has(`${x},-5,${z}`)) syncBlockMesh(x, -5, z);
         }
         const minN = Math.min(
           calcTerrainH(x + 1, z), calcTerrainH(x - 1, z), calcTerrainH(x, z + 1), calcTerrainH(x, z - 1),
@@ -176,7 +206,6 @@ function initGame() {
       }
     }
   }
-
   function upsertRemotePlayer(p, respawned = false) {
     if (!p) return;
     if (p.id === selfId) {
@@ -200,8 +229,9 @@ function initGame() {
     mesh.add(makeNameTag(p.name, p.customRaceName, app.gender, totalH / scl));
     mesh.position.set(p.x, p.y, p.z);
     scene.add(mesh);
-    remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, targetPitch: p.pitch || 0, flying: false, holdingSword: false, swing: false, data: p });
+    remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, targetPitch: p.pitch || 0, flying: false, heldItem: '', swing: false, data: p });
   }
+
   const prevBox = document.getElementById('preview-box');
   const prevScene = new THREE.Scene();
   prevScene.background = new THREE.Color(0x1e3a8a);
@@ -254,7 +284,6 @@ function initGame() {
     prevScene.add(previewModel);
   }
 
-  // Бестиарий + Локальное сохранение профиля
   const caughtBestiary = JSON.parse(localStorage.getItem('cubes2_bestiary') || '{}');
   function saveBestiary() {
     localStorage.setItem('cubes2_bestiary', JSON.stringify(caughtBestiary));
@@ -283,14 +312,8 @@ function initGame() {
       renderBestiary(btn.dataset.bfilter);
     };
   });
-  document.getElementById('open-bestiary-btn').onclick = () => {
-    document.exitPointerLock(); renderBestiary('all');
-    document.getElementById('bestiary-modal').style.display = 'flex';
-  };
-  document.getElementById('close-bestiary-btn').onclick = () => {
-    document.getElementById('bestiary-modal').style.display = 'none';
-    renderer.domElement.requestPointerLock();
-  };
+  document.getElementById('open-bestiary-btn').onclick = () => { document.exitPointerLock(); renderBestiary('all'); document.getElementById('bestiary-modal').style.display = 'flex'; };
+  document.getElementById('close-bestiary-btn').onclick = () => { document.getElementById('bestiary-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
 
   function applySavedCharacterData(saved) {
     if (!saved) return;
@@ -315,10 +338,7 @@ function initGame() {
       if (app[k] !== undefined) document.getElementById(`ed-${k}`).value = app[k];
     });
   }
-  try {
-    const rawChar = localStorage.getItem('cubes2_character');
-    if (rawChar) applySavedCharacterData(JSON.parse(rawChar));
-  } catch {}
+  try { const rawChar = localStorage.getItem('cubes2_character'); if (rawChar) applySavedCharacterData(JSON.parse(rawChar)); } catch {}
   refreshPreviewModel();
   let ws = null;
   let lastProfilePayload = null;
@@ -329,19 +349,10 @@ function initGame() {
     const f = catchData.fish;
     const m = catchData.mutation;
     const mechs = f.mech || [];
-    const baseCtrl = gear.control || 0.28;
     fishingState = {
-      catchData,
-      gear,
-      mechs,
-      cursor: 0.35,
-      vel: 0,
-      zonePos: 0.25,
-      zoneWidth: baseCtrl,
-      zoneTarget: 0.5,
-      progress: 0.28,
-      biteTimer: 2.2,
-      heatTimer: 0
+      catchData, gear, mechs, cursor: 0.35, vel: 0,
+      zonePos: 0.25, zoneWidth: gear.control || 0.28, zoneTarget: 0.5,
+      progress: 0.28, biteTimer: 2.2
     };
     document.getElementById('fishing-ui').style.display = 'block';
     const pref = m.name ? `${m.name} ` : '';
@@ -354,18 +365,11 @@ function initGame() {
     const st = fishingState;
     fishingState = null;
     document.getElementById('fishing-ui').style.display = 'none';
-    if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
-    }
-    if (!success) {
-      showToast('💨 Рыба сорвалась с крючка!');
-    } else {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
+    if (!success) showToast('💨 Рыба сорвалась с крючка!');
+    else {
       const f = st.catchData.fish;
-      if ((f.mech || []).includes('knockup_on_catch')) {
-        playerVel.y = 18.0;
-        onGround = false;
-        showToast('🎈 Гравитационная фугу подбросила вас в небо!');
-      }
+      if ((f.mech || []).includes('knockup_on_catch')) { playerVel.y = 18.0; onGround = false; showToast('🎈 Гравитационная фугу подбросила вас в небо!'); }
       if ((f.mech || []).includes('damage_on_catch')) {
         playerStats.hp = Math.max(1, playerStats.hp - 5);
         document.getElementById('hp-bar').style.width = `${(playerStats.hp / playerStats.maxHp) * 100}%`;
@@ -375,20 +379,15 @@ function initGame() {
     }
   }
 
-  function updateFishingMinigame(dt, now) {
+  function updateFishingMinigame(dt) {
     if (!fishingState) return;
     const st = fishingState;
-    const holding = !!keys.MouseLeft;
-    st.vel += (holding ? 1.85 : -1.75) * dt;
+    st.vel += (keys.MouseLeft ? 1.85 : -1.75) * dt;
     st.vel *= 0.92;
     st.cursor = Math.max(0.02, Math.min(0.95, st.cursor + st.vel * dt));
-
-    if (Math.abs(st.zonePos - st.zoneTarget) < 0.05) {
-      st.zoneTarget = Math.random() * (0.95 - st.zoneWidth);
-    }
+    if (Math.abs(st.zonePos - st.zoneTarget) < 0.05) st.zoneTarget = Math.random() * (0.95 - st.zoneWidth);
     const moveSpd = st.mechs.includes('minus_true_progress') ? 0.55 : 0.34;
     st.zonePos += Math.sign(st.zoneTarget - st.zonePos) * moveSpd * dt;
-
     if (st.mechs.includes('bite_control_loss')) {
       st.biteTimer -= dt;
       if (st.biteTimer <= 0) {
@@ -398,26 +397,18 @@ function initGame() {
         showToast('🦷 УКУС! Зона контроля сжата!');
       }
     }
-
     const inside = st.cursor >= st.zonePos && st.cursor <= (st.zonePos + st.zoneWidth);
-    let gain = 0.24 * (st.gear.prog || 1.0);
-    if (st.mechs.includes('locked_minus_progress')) gain = 0.16;
-    let loss = st.mechs.includes('minus_true_progress') ? 0.26 : (st.mechs.includes('minus_progress') ? 0.21 : 0.14);
-
-    if (inside) {
-      st.progress = Math.min(1.0, st.progress + gain * dt);
-    } else {
-      st.progress = Math.max(0.0, st.progress - loss * dt);
-    }
-
+    const gain = st.mechs.includes('locked_minus_progress') ? 0.16 : 0.24 * (st.gear.prog || 1.0);
+    const loss = st.mechs.includes('minus_true_progress') ? 0.26 : (st.mechs.includes('minus_progress') ? 0.21 : 0.14);
+    st.progress = inside ? Math.min(1.0, st.progress + gain * dt) : Math.max(0.0, st.progress - loss * dt);
     document.getElementById('fish-zone').style.left = `${st.zonePos * 100}%`;
     document.getElementById('fish-zone').style.width = `${st.zoneWidth * 100}%`;
     document.getElementById('fish-cursor').style.left = `${st.cursor * 100}%`;
     document.getElementById('fish-prog-bar').style.width = `${st.progress * 100}%`;
-
     if (st.progress >= 1.0) stopFishingMinigame(true);
     else if (st.progress <= 0.0) stopFishingMinigame(false);
   }
+
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -426,57 +417,32 @@ function initGame() {
     ws.onmessage = ev => {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') return;
-      if (msg.type === 'toast' || (msg.type === 'toast_to' && msg.to === selfId)) {
-        showToast(msg.text);
-        return;
-      }
-      if (msg.type === 'fish_bite' && msg.to === selfId) {
-        startFishingMinigame(msg.gear, msg.catch);
-        return;
-      }
+      if (msg.type === 'toast' || (msg.type === 'toast_to' && msg.to === selfId)) { showToast(msg.text); return; }
+      if (msg.type === 'fish_bite' && msg.to === selfId) { startFishingMinigame(msg.gear, msg.catch); return; }
       if (msg.type === 'fish_caught') {
-        const c = msg.catch;
-        const fid = c.fish.id;
-        const prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
+        const c = msg.catch, fid = c.fish.id, prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
         caughtBestiary[fid] = { count: prev.count + 1, maxKg: Math.max(prev.maxKg, c.weight) };
-        saveBestiary();
-        showToast(`🏆 Поймано: ${c.fish.name} (${c.weight} кг)!`);
-        return;
+        saveBestiary(); showToast(`🏆 Поймано: ${c.fish.name} (${c.weight} кг)!`); return;
       }
       if (msg.type === 'init' || msg.type === 'world_full') {
         if (msg.selfId) selfId = msg.selfId;
-        worldMods.clear();
-        blockMeshes.forEach(m => scene.remove(m));
-        blockMeshes.clear();
-        lastChunkKey = '';
+        worldMods.clear(); blockMeshes.forEach(m => scene.remove(m)); blockMeshes.clear(); lastChunkKey = '';
         Object.entries(msg.mods || {}).forEach(entry => {
-          const k = entry.at(0), v = entry.at(1);
-          worldMods.set(k, v);
-          const p = k.split(',').map(Number);
-          syncBlockMesh(p.at(0), p.at(1), p.at(2));
+          const k = entry.at(0), v = entry.at(1); worldMods.set(k, v);
+          const p = k.split(',').map(Number); syncBlockMesh(p.at(0), p.at(1), p.at(2));
           if (v === null) revealNeighbors(p.at(0), p.at(1), p.at(2));
         });
-        if (msg.players) {
-          remotePlayers.forEach(rp => scene.remove(rp.mesh));
-          remotePlayers.clear();
-          Object.values(msg.players).forEach(pl => upsertRemotePlayer(pl, false));
-        }
+        if (msg.players) { remotePlayers.forEach(rp => scene.remove(rp.mesh)); remotePlayers.clear(); Object.values(msg.players).forEach(pl => upsertRemotePlayer(pl, false)); }
         updateTerrainAroundPlayer();
       } else if (msg.type === 'block_set') {
-        worldMods.set(`${msg.x},${msg.y},${msg.z}`, { type: msg.block, dir: msg.dir || 'N' });
-        syncBlockMesh(msg.x, msg.y, msg.z);
+        worldMods.set(`${msg.x},${msg.y},${msg.z}`, { type: msg.block, dir: msg.dir || 'N' }); syncBlockMesh(msg.x, msg.y, msg.z);
       } else if (msg.type === 'block_remove') {
-        worldMods.set(`${msg.x},${msg.y},${msg.z}`, null);
-        syncBlockMesh(msg.x, msg.y, msg.z);
-        revealNeighbors(msg.x, msg.y, msg.z);
-        if (seatedPos && seatedPos.x === msg.x && seatedPos.y === msg.y && seatedPos.z === msg.z) {
-          seatedPos = null; lastDriveSend = ''; showToast('Руль разрушен!');
-        }
+        worldMods.set(`${msg.x},${msg.y},${msg.z}`, null); syncBlockMesh(msg.x, msg.y, msg.z); revealNeighbors(msg.x, msg.y, msg.z);
+        if (seatedPos && seatedPos.x === msg.x && seatedPos.y === msg.y && seatedPos.z === msg.z) { seatedPos = null; lastDriveSend = ''; showToast('Руль разрушен!'); }
       } else if (msg.type === 'veh_sync') {
         let carried = false;
         (msg.keys || []).forEach(k => {
-          const m = blockMeshes.get(k);
-          const p = k.split(',').map(Number), bx = p.at(0), by = p.at(1), bz = p.at(2);
+          const m = blockMeshes.get(k), p = k.split(',').map(Number), bx = p.at(0), by = p.at(1), bz = p.at(2);
           if (m) m.position.set(bx + msg.ox, by + msg.oy, bz + msg.oz);
           if (!carried && !seatedPos && Math.abs(playerPos.x - bx) < 0.8 && Math.abs(playerPos.z - bz) < 0.8 && Math.abs(playerPos.y - (by + 0.5)) < 0.7) {
             carried = true; playerPos.y = by + 0.52 + msg.oy; playerVel.y = 0; onGround = true;
@@ -537,10 +503,13 @@ function initGame() {
               mm.add(new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.0, 0.55), new THREE.MeshBasicMaterial({ color: 0xffeb3b })));
               for (let i = 0; i < 6; i++) {
                 const rod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), new THREE.MeshBasicMaterial({ color: 0xff5722 }));
-                const a = (i / 6) * Math.PI * 2; rod.position.set(Math.cos(a) * 0.7, (i % 2) * 0.22 - 0.1, Math.sin(a) * 0.7); mm.add(rod);
+                const a = (i / 6) * Math.PI * 2;
+                rod.position.set(Math.cos(a) * 0.7, (i % 2) * 0.22 - 0.1, Math.sin(a) * 0.7);
+                mm.add(rod);
               }
             } else {
-              const fur = new THREE.MeshLambertMaterial({ color: 0x94a3b8 }), darkFur = new THREE.MeshLambertMaterial({ color: 0x475569 });
+              const fur = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+              const darkFur = new THREE.MeshLambertMaterial({ color: 0x475569 });
               const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.92), fur); body.position.y = 0.08;
               const mane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.4), darkFur); mane.position.set(0, 0.12, -0.25);
               const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.4), fur); head.position.set(0, 0.34, -0.56);
@@ -566,103 +535,116 @@ function initGame() {
         });
         mobsMap.forEach((m, id) => { if (!seen.has(id)) { scene.remove(m); mobsMap.delete(id); } });
 
-        // Поплавки и живые 3D-рыбы (включая ездового Пустотного Кита)
         const seenBob = new Set();
         Object.entries(msg.bobbers || {}).forEach(entry => {
           const id = entry.at(0), bd = entry.at(1); seenBob.add(id);
           let bm = bobberMeshes.get(id);
           if (!bm) {
-            bm = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            bm = new THREE.Group();
+            const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            bTop.position.y = 0.25;
+            bm.add(bBot, bTop);
             scene.add(bm); bobberMeshes.set(id, bm);
           }
-          bm.position.set(bd.x, bd.y, bd.z);
+          const bobJump = bd.hooked ? Math.sin(performance.now() * 0.03) * 0.22 : Math.sin(performance.now() * 0.005) * 0.06;
+          bm.position.set(bd.x, bd.y + bobJump, bd.z);
+          if (id === selfId) {
+            const tipPos = new THREE.Vector3();
+            (handHarpoon.visible ? hpHead : rodTip).getWorldPosition(tipPos);
+            fishingLine.geometry.setFromPoints([tipPos, bm.position]);
+            fishingLine.visible = true;
+          }
         });
-        bobberMeshes.forEach((m, id) => { if (!seenBob.has(id)) { scene.remove(m); bobberMeshes.delete(id); } });
+        bobberMeshes.forEach((m, id) => {
+          if (!seenBob.has(id)) {
+            if (id === selfId) fishingLine.visible = false;
+            scene.remove(m); bobberMeshes.delete(id);
+          }
+        });
 
         const seenFish = new Set();
         Object.entries(msg.wild_fish || {}).forEach(entry => {
           const id = entry.at(0), fd = entry.at(1); seenFish.add(id);
           let fm = wildFishMeshes.get(id);
           if (!fm) {
+            fm = new THREE.Group();
             const isWhale = fd.kind === 'void_whale';
-            const col = isWhale ? 0xc084fc : (fd.kind === 'ocean_fish' ? 0x38bdf8 : (fd.kind === 'void_fish' ? 0xa855f7 : 0xfacc15));
-            const geo = isWhale ? new THREE.BoxGeometry(2.0, 2.5, 6.0) : new THREE.BoxGeometry(0.35, 0.35, 0.8);
-            fm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col }));
+            if (isWhale) {
+              const boneM = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+              const glowM = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+              const spine = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 6.2), boneM);
+              const skull = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.8), boneM); skull.position.set(0, 0.1, -2.6);
+              const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), glowM); core.position.set(0, 0.1, -0.8);
+              fm.add(spine, skull, core);
+              for (let r = -1.5; r <= 2.0; r += 0.7) {
+                const rib = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 0.18), boneM); rib.position.set(0, -0.1, r); fm.add(rib);
+              }
+            } else if (fd.kind === 'ocean_fish') {
+              const bodyM = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+              const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 1.35), bodyM);
+              const finTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.35), bodyM); finTop.position.set(0, 0.38, -0.1);
+              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.35), bodyM); tail.position.set(0, 0, 0.8);
+              fm.add(body, finTop, tail);
+            } else {
+              const fMat = new THREE.MeshLambertMaterial({ color: fd.kind === 'void_fish' ? 0xa855f7 : 0xfacc15 });
+              const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.75), fMat);
+              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.28), fMat); tail.position.set(0, 0, 0.48);
+              const finL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.2), fMat); finL.position.set(-0.22, -0.05, -0.05);
+              const finR = finL.clone(); finR.position.x = 0.22;
+              fm.add(body, tail, finL, finR);
+            }
             fm.userData.isWhale = isWhale;
-            scene.add(fm);
-            wildFishMeshes.set(id, fm);
+            scene.add(fm); wildFishMeshes.set(id, fm);
           }
           fm.position.set(fd.x, fd.y, fd.z);
           fm.rotation.y = fd.yaw || 0;
           if (fm.userData.isWhale && Math.hypot(playerPos.x - fd.x, playerPos.z - fd.z) < 3.2 && Math.abs(playerPos.y - (fd.y + 1.4)) < 1.2) {
             playerPos.x += -Math.sin(fd.yaw || 0) * 1.8 * 0.05;
             playerPos.z += -Math.cos(fd.yaw || 0) * 1.8 * 0.05;
-            playerPos.y = fd.y + 1.3;
-            onGround = true;
+            playerPos.y = fd.y + 1.3; onGround = true;
           }
         });
-        wildFishMeshes.forEach((m, id) => {
-          if (!seenFish.has(id)) {
-            scene.remove(m);
-            wildFishMeshes.delete(id);
-          }
-        });
-        fireballsArr.forEach(f => scene.remove(f));
-        fireballsArr.length = 0;
+        wildFishMeshes.forEach((m, id) => { if (!seenFish.has(id)) { scene.remove(m); wildFishMeshes.delete(id); } });
+
+        fireballsArr.forEach(f => scene.remove(f)); fireballsArr.length = 0;
         (msg.fireballs || []).forEach(fb => {
           const fm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff9800 }));
-          fm.position.set(fb.x, fb.y, fb.z);
-          scene.add(fm);
-          fireballsArr.push(fm);
+          fm.position.set(fb.x, fb.y, fb.z); scene.add(fm); fireballsArr.push(fm);
         });
       } else if (msg.type === 'player_join' || msg.type === 'player_update') {
         upsertRemotePlayer(msg.player, !!msg.respawned);
       } else if (msg.type === 'player_move') {
         const rp = remotePlayers.get(msg.id);
-        if (rp) {
-          rp.targetPos.set(msg.x, msg.y, msg.z);
-          rp.targetYaw = msg.yaw;
-          rp.targetPitch = msg.pitch || 0;
-          rp.flying = !!msg.flying;
-          rp.holdingSword = !!msg.holdingSword;
-          rp.swing = !!msg.swing;
-        }
+        if (rp) { rp.targetPos.set(msg.x, msg.y, msg.z); rp.targetYaw = msg.yaw; rp.targetPitch = msg.pitch || 0; rp.flying = !!msg.flying; rp.heldItem = msg.heldItem || ''; rp.swing = !!msg.swing; }
       } else if (msg.type === 'player_leave') {
         const rp = remotePlayers.get(msg.id);
-        if (rp) {
-          scene.remove(rp.mesh);
-          remotePlayers.delete(msg.id);
-        }
+        if (rp) { scene.remove(rp.mesh); remotePlayers.delete(msg.id); }
       } else if (msg.type === 'chat') {
-        const log = document.getElementById('chat-log');
-        const line = document.createElement('div');
-        line.className = 'chat-msg';
-        line.textContent = `[${msg.name}${msg.race ? ' • ' + msg.race : ''}]: ${msg.text}`;
-        log.appendChild(line);
-        log.scrollTop = log.scrollHeight;
+        const log = document.getElementById('chat-log'), line = document.createElement('div');
+        line.className = 'chat-msg'; line.textContent = `[${msg.name}${msg.race ? ' • ' + msg.race : ''}]: ${msg.text}`;
+        log.appendChild(line); log.scrollTop = log.scrollHeight;
       }
     };
   }
   connectWS();
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
   const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
-  const playerPos = new THREE.Vector3(0, 18, 0);
-  const playerVel = new THREE.Vector3(0, 0, 0);
+  const playerPos = new THREE.Vector3(0, 18, 0), playerVel = new THREE.Vector3(0, 0, 0);
   let yaw = 0, pitch = 0, onGround = false, isFlying = false, lastSpaceTap = 0, selectedSlot = 0, dirIdx = 0, lavaTimer = 0;
   const keys = {};
 
   function showToast(txt) {
     const t = document.getElementById('toast');
-    t.textContent = txt;
-    t.style.opacity = '1';
-    clearTimeout(t._tm);
-    t._tm = setTimeout(() => { t.style.opacity = '0'; }, 2200);
+    t.textContent = txt; t.style.opacity = '1';
+    clearTimeout(t._tm); t._tm = setTimeout(() => { t.style.opacity = '0'; }, 2200);
   }
 
   const hotbarEl = document.getElementById('hotbar');
   function renderHotbar() {
     hotbarEl.innerHTML = '';
     hotbar.forEach((it, i) => {
+      if (!it) return;
       const d = document.createElement('div');
       d.className = 'slot' + (i === selectedSlot ? ' active' : '');
       d.innerHTML = `<span class="slot-num">${i + 1}</span><div class="slot-icon" style="background:${it.hex}"></div>${it.name}`;
@@ -671,9 +653,29 @@ function initGame() {
     });
     const cur = hotbar.at(selectedSlot);
     const id = cur ? cur.id : '';
-    handSword.visible = (id === 'sword' || id === 'swordfish');
-    handRod.visible = (id === 'wooden_rod' || id === 'iron_rod' || id === 'steel_rod' || id === 'void_weaver_rod');
-    handHarpoon.visible = (id === 'wooden_spear' || id === 'stone_spear' || id === 'iron_spear' || id === 'steel_spear' || id === 'steel_harpoon' || id === 'halibut_harpoon');
+    handSword.visible = (id === 'sword');
+    handFishSword.visible = (id === 'swordfish' || id === 'flame_swordfish');
+    handManta.visible = (id === 'manta_ray');
+    handRod.visible = ['wooden_rod', 'iron_rod', 'steel_rod', 'void_weaver_rod'].includes(id);
+    handSpear.visible = ['wooden_spear', 'stone_spear', 'iron_spear', 'steel_spear'].includes(id);
+    handHarpoon.visible = (id === 'steel_harpoon' || id === 'halibut_harpoon');
+
+    if (handRod.visible) {
+      const rodCols = { wooden_rod: [0x92400e, 0xd97706], iron_rod: [0x94a3b8, 0x38bdf8], steel_rod: [0xe2e8f0, 0xfacc15], void_weaver_rod: [0x4c1d95, 0xc084fc] };
+      const c = rodCols[id] || [0x92400e, 0x38bdf8];
+      rodShaft.material.color.setHex(c.at(0)); rodReel.material.color.setHex(c.at(1));
+    }
+    if (handSpear.visible) {
+      const spCols = { wooden_spear: [0x78350f, 0xb45309], stone_spear: [0x78350f, 0x64748b], iron_spear: [0x475569, 0xe2e8f0], steel_spear: [0x1e293b, 0x38bdf8] };
+      const c = spCols[id] || [0x78350f, 0x94a3b8];
+      spShaft.material.color.setHex(c.at(0)); spTip.material.color.setHex(c.at(1));
+    }
+    if (handHarpoon.visible) {
+      const isHal = (id === 'halibut_harpoon');
+      hpHead.material.color.setHex(isHal ? 0xc084fc : 0x38bdf8);
+      hpBarbL.material.color.setHex(isHal ? 0x22d3ee : 0x38bdf8);
+      hpSpool.material.color.setHex(isHal ? 0xe879f9 : 0xfacc15);
+    }
   }
   renderHotbar();
 
@@ -722,26 +724,22 @@ function initGame() {
       const upDown = (keys.Space ? 1 : 0) - ((keys.KeyC || keys.ShiftLeft || keys.ShiftRight) ? 1 : 0);
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
       let dirX = 0, dirZ = 0;
-      if (Math.abs(fx) > Math.abs(fz)) dirX = Math.sign(fx);
-      else dirZ = Math.sign(fz);
+      if (Math.abs(fx) > Math.abs(fz)) dirX = Math.sign(fx); else dirZ = Math.sign(fz);
       const isTurnSeat = (seatedPos.type === 'seat2');
       const dx = isTurnSeat ? dirX * fwdIn : Math.max(-1, Math.min(1, dirX * fwdIn + (-dirZ) * sideIn));
       const dz = isTurnSeat ? dirZ * fwdIn : Math.max(-1, Math.min(1, dirZ * fwdIn + dirX * sideIn));
       const turn = isTurnSeat ? sideIn : 0;
       const sig = `${dx},${upDown},${dz},${turn}`;
       if (sig !== lastDriveSend && ws && ws.readyState === 1) {
-        lastDriveSend = sig;
-        ws.send(JSON.stringify({ type: 'drive_input', dx, dy: upDown, dz, turn }));
+        lastDriveSend = sig; ws.send(JSON.stringify({ type: 'drive_input', dx, dy: upDown, dz, turn }));
       }
       return;
     }
 
     if (isFlying && playerStats.hasWings) {
-      const boost = (keys.ShiftLeft || keys.ShiftRight) ? 1.7 : 1.0;
-      const flySpd = 13.0 * playerStats.speed * boost;
+      const boost = (keys.ShiftLeft || keys.ShiftRight) ? 1.7 : 1.0, flySpd = 13.0 * playerStats.speed * boost;
       const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-      const vel = new THREE.Vector3();
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), vel = new THREE.Vector3();
       if (keys.KeyW) vel.addScaledVector(lookDir, flySpd);
       if (keys.KeyS) vel.addScaledVector(lookDir, -flySpd * 0.6);
       if (keys.KeyD) vel.addScaledVector(right, flySpd * 0.8);
@@ -749,15 +747,10 @@ function initGame() {
       if (keys.Space) vel.y += 10.0 * playerStats.jump;
       if (keys.KeyC) vel.y -= 10.0;
       if (!keys.KeyW && !keys.KeyS && !keys.Space && !keys.KeyC) vel.y = Math.cos(now * 0.005) * 1.1;
-      playerPos.x += vel.x * dt;
-      if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= vel.x * dt;
-      playerPos.z += vel.z * dt;
-      if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= vel.z * dt;
+      playerPos.x += vel.x * dt; if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= vel.x * dt;
+      playerPos.z += vel.z * dt; if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= vel.z * dt;
       playerPos.y += vel.y * dt;
-      if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) {
-        playerPos.y -= vel.y * dt;
-        if (vel.y < 0) { isFlying = false; onGround = true; }
-      }
+      if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) { playerPos.y -= vel.y * dt; if (vel.y < 0) { isFlying = false; onGround = true; } }
       return;
     }
 
@@ -765,14 +758,8 @@ function initGame() {
     const inWater = bodyBlock && (bodyBlock.type === 'water' || bodyBlock.type === 'saltwater');
     const inLava = bodyBlock && bodyBlock.type === 'lava';
     if (inLava && (lavaTimer += dt) >= 0.7) {
-      lavaTimer = 0;
-      playerStats.hp = Math.max(0, playerStats.hp - 15);
-      if (playerStats.hp === 0) {
-        playerStats.hp = playerStats.maxHp;
-        playerPos.set(0, 18, 0);
-        playerVel.set(0, 0, 0);
-        if (ws && ws.readyState === 1) ws.send('{"type":"respawn"}');
-      }
+      lavaTimer = 0; playerStats.hp = Math.max(0, playerStats.hp - 15);
+      if (playerStats.hp === 0) { playerStats.hp = playerStats.maxHp; playerPos.set(0, 18, 0); playerVel.set(0, 0, 0); if (ws && ws.readyState === 1) ws.send('{"type":"respawn"}'); }
       document.getElementById('hp-bar').style.width = `${(playerStats.hp / playerStats.maxHp) * 100}%`;
       document.getElementById('hp-text').textContent = `HP: ${playerStats.hp} / ${playerStats.maxHp}`;
     }
@@ -784,58 +771,35 @@ function initGame() {
     const under = getBlockAt(Math.round(playerPos.x), Math.round(playerPos.y - 0.55), Math.round(playerPos.z));
     if (under && under.type === 'boost') spd *= 2.2;
 
-    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const move = new THREE.Vector3();
-    if (keys.KeyW) move.add(forward);
-    if (keys.KeyS) move.sub(forward);
-    if (keys.KeyD) move.add(right);
-    if (keys.KeyA) move.sub(right);
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), move = new THREE.Vector3();
+    if (keys.KeyW) move.add(forward); if (keys.KeyS) move.sub(forward); if (keys.KeyD) move.add(right); if (keys.KeyA) move.sub(right);
     if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
-    if (under && under.type === 'conveyor') {
-      const cv = DIR_VECS[under.dir || 'N'] || DIR_VECS.N;
-      move.x += cv.at(0) * 4.5;
-      move.z += cv.at(2) * 4.5;
-    }
+    if (under && under.type === 'conveyor') { const cv = DIR_VECS[under.dir || 'N'] || DIR_VECS.N; move.x += cv.at(0) * 4.5; move.z += cv.at(2) * 4.5; }
 
-    playerVel.x = move.x;
-    playerVel.z = move.z;
+    playerVel.x = move.x; playerVel.z = move.z;
     if (inWater) playerVel.y = keys.Space ? 5.2 : -2.2;
     else if (isGliding) playerVel.y = -2.2;
-    else {
-      playerVel.y -= 22.0 * dt;
-      if (keys.Space && onGround) { playerVel.y = 8.4 * playerStats.jump; onGround = false; }
-    }
+    else { playerVel.y -= 22.0 * dt; if (keys.Space && onGround) { playerVel.y = 8.4 * playerStats.jump; onGround = false; } }
 
-    playerPos.x += playerVel.x * dt;
-    if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= playerVel.x * dt;
-    playerPos.z += playerVel.z * dt;
-    if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= playerVel.z * dt;
+    playerPos.x += playerVel.x * dt; if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.x -= playerVel.x * dt;
+    playerPos.z += playerVel.z * dt; if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) playerPos.z -= playerVel.z * dt;
     playerPos.y += playerVel.y * dt;
     if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) {
       playerPos.y -= playerVel.y * dt;
-      if (playerVel.y < 0) {
-        onGround = true;
-        playerVel.y = (under && under.type === 'bounce') ? 17.5 * playerStats.jump : 0;
-        if (playerVel.y > 0) onGround = false;
-      } else playerVel.y = 0;
+      if (playerVel.y < 0) { onGround = true; playerVel.y = (under && under.type === 'bounce') ? 17.5 * playerStats.jump : 0; if (playerVel.y > 0) onGround = false; }
+      else playerVel.y = 0;
     } else onGround = false;
   }
 
-  const raycaster = new THREE.Raycaster();
-  raycaster.far = 12;
+  const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
-  function getAimHit() {
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    return raycaster.intersectObjects(Array.from(blockMeshes.values()), false).at(0) || null;
-  }
+  function getAimHit() { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); return raycaster.intersectObjects(Array.from(blockMeshes.values()), false).at(0) || null; }
 
   let chosenRace = 'human';
   document.querySelectorAll('.race-card').forEach(card => {
     card.onclick = () => {
-      document.querySelectorAll('.race-card').forEach(c => c.classList.remove('selected'));
-      card.classList.add('selected');
+      document.querySelectorAll('.race-card').forEach(c => c.classList.remove('selected')); card.classList.add('selected');
       chosenRace = card.dataset.race;
       const p = RACE_PRESETS[chosenRace];
       document.getElementById('ed-racename').value = p.name;
@@ -853,7 +817,7 @@ function initGame() {
     };
   });
 
-   function loadAccSlotUI(idx) {
+  function loadAccSlotUI(idx) {
     activeAccSlot = idx;
     document.querySelectorAll('[data-accslot]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.accslot, 10) === idx));
     const s = accSlotsData.at(idx);
@@ -862,16 +826,8 @@ function initGame() {
     document.getElementById('ed-accmod').value = s.mod;
     document.getElementById('ed-modcol').value = s.modCol;
   }
-  document.querySelectorAll('[data-accslot]').forEach(btn => {
-    btn.onclick = () => loadAccSlotUI(parseInt(btn.dataset.accslot, 10));
-  });
-  document.querySelectorAll('.acc-card').forEach(card => {
-    card.onclick = () => {
-      accSlotsData.at(activeAccSlot).type = card.dataset.acc;
-      loadAccSlotUI(activeAccSlot);
-      refreshPreviewModel();
-    };
-  });
+  document.querySelectorAll('[data-accslot]').forEach(btn => { btn.onclick = () => loadAccSlotUI(parseInt(btn.dataset.accslot, 10)); });
+  document.querySelectorAll('.acc-card').forEach(card => { card.onclick = () => { accSlotsData.at(activeAccSlot).type = card.dataset.acc; loadAccSlotUI(activeAccSlot); refreshPreviewModel(); }; });
   document.getElementById('ed-acccol').oninput = e => { accSlotsData.at(activeAccSlot).col = e.target.value; refreshPreviewModel(); };
   document.getElementById('ed-accmod').onchange = e => { accSlotsData.at(activeAccSlot).mod = e.target.value; refreshPreviewModel(); };
   document.getElementById('ed-modcol').oninput = e => { accSlotsData.at(activeAccSlot).modCol = e.target.value; refreshPreviewModel(); };
@@ -884,7 +840,6 @@ function initGame() {
       refreshPreviewModel();
     };
   });
-
   function updateEditorLabels() {
     ['hp','spd','jmp','scl','tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => {
       document.getElementById(`lbl-${k}`).textContent = document.getElementById(`ed-${k}`).value;
@@ -894,7 +849,6 @@ function initGame() {
     document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
   });
   ['ed-hair','ed-eyes'].forEach(id => { document.getElementById(id).onchange = refreshPreviewModel; });
-
   function isAnyModalOpen() {
     return document.getElementById('editor-modal').style.display !== 'none' ||
            document.getElementById('settings-modal').style.display !== 'none' ||
@@ -917,99 +871,37 @@ function initGame() {
   };
 
   document.getElementById('btn-save-char').onclick = () => {
-    const data = {
-      name: document.getElementById('ed-name').value, customRaceName: document.getElementById('ed-racename').value,
-      maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value),
-      jump: parseFloat(document.getElementById('ed-jmp').value), scale: parseFloat(document.getElementById('ed-scl').value),
-      appearance: getCurrentAppearance()
-    };
+    const data = { name: document.getElementById('ed-name').value, customRaceName: document.getElementById('ed-racename').value, maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value), jump: parseFloat(document.getElementById('ed-jmp').value), scale: parseFloat(document.getElementById('ed-scl').value), appearance: getCurrentAppearance() };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     a.download = `${data.name || 'character'}.json`;
     a.click();
   };
-
   document.getElementById('inp-load-char').onchange = e => {
-    const f = e.target.files.item(0);
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      try {
-        applySavedCharacterData(JSON.parse(r.result));
-        updateEditorLabels();
-        refreshPreviewModel();
-        showToast('✅ Персонаж загружен!');
-      } catch {}
-    };
+    const f = e.target.files.item(0); if (!f) return; const r = new FileReader();
+    r.onload = () => { try { applySavedCharacterData(JSON.parse(r.result)); updateEditorLabels(); refreshPreviewModel(); showToast('✅ Персонаж загружен!'); } catch {} };
     r.readAsText(f);
   };
 
-  function openInventory() {
-    document.exitPointerLock();
-    document.getElementById('inv-target-slot').textContent = selectedSlot + 1;
-    document.getElementById('inv-modal').style.display = 'flex';
-  }
+  function openInventory() { document.exitPointerLock(); document.getElementById('inv-target-slot').textContent = selectedSlot + 1; document.getElementById('inv-modal').style.display = 'flex'; }
   document.getElementById('open-inv-btn').onclick = openInventory;
   document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
   document.getElementById('open-editor-btn').onclick = () => { document.exitPointerLock(); document.getElementById('editor-modal').style.display = 'flex'; prevRenderer.setSize(prevBox.clientWidth || 300, 155); refreshPreviewModel(); };
   document.getElementById('open-settings-btn').onclick = () => { document.exitPointerLock(); document.getElementById('settings-modal').style.display = 'flex'; };
   document.getElementById('close-settings-btn').onclick = () => { document.getElementById('settings-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+  document.getElementById('set-dist').oninput = e => { renderDistance = parseInt(e.target.value, 10); document.getElementById('lbl-dist').textContent = renderDistance; scene.fog.near = renderDistance * 0.4; scene.fog.far = renderDistance; lastChunkKey = ''; };
+  document.getElementById('btn-download-world').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ mods: Object.fromEntries(worldMods) })], { type: 'application/json' })); a.download = 'cubes2_world.json'; a.click(); };
+  document.getElementById('inp-upload-world').onchange = e => { const f = e.target.files.item(0); if (!f) return; const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (d.mods && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'load_world_file', mods: d.mods })); } catch {} }; r.readAsText(f); };
 
-  document.getElementById('set-dist').oninput = e => {
-    renderDistance = parseInt(e.target.value, 10);
-    document.getElementById('lbl-dist').textContent = renderDistance;
-    scene.fog.near = renderDistance * 0.4;
-    scene.fog.far = renderDistance;
-    lastChunkKey = '';
-  };
-
-  document.getElementById('btn-download-world').onclick = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ mods: Object.fromEntries(worldMods) })], { type: 'application/json' }));
-    a.download = 'cubes2_world.json';
-    a.click();
-  };
-
-  document.getElementById('inp-upload-world').onchange = e => {
-    const f = e.target.files.item(0);
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      try {
-        const d = JSON.parse(r.result);
-        if (d.mods && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'load_world_file', mods: d.mods }));
-      } catch {}
-    };
-    r.readAsText(f);
-  };
-
-  document.addEventListener('wheel', e => {
-    if (isAnyModalOpen()) return;
-    selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + hotbar.length) % hotbar.length;
-    renderHotbar();
-  }, { passive: true });
-
+  document.addEventListener('wheel', e => { if (isAnyModalOpen()) return; selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + hotbar.length) % hotbar.length; renderHotbar(); }, { passive: true });
   function toggleChat() {
     const c = document.getElementById('chat-input');
-    if (c.style.display === 'block') {
-      if (c.value.trim() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chat', text: c.value.trim() }));
-      c.value = '';
-      c.style.display = 'none';
-      if (!isAnyModalOpen()) renderer.domElement.requestPointerLock();
-    } else {
-      document.exitPointerLock();
-      c.style.display = 'block';
-      c.focus();
-    }
+    if (c.style.display === 'block') { if (c.value.trim() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chat', text: c.value.trim() })); c.value = ''; c.style.display = 'none'; if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); }
+    else { document.exitPointerLock(); c.style.display = 'block'; c.focus(); }
   }
   document.getElementById('open-chat-btn').onclick = toggleChat;
   renderer.domElement.onclick = () => { if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); };
-  window.addEventListener('mousemove', e => {
-    if (document.pointerLockElement === renderer.domElement) {
-      yaw -= e.movementX * 0.0022;
-      pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022));
-    }
-  });
+  window.addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)); } });
   window.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('mousedown', e => {
     if (e.button === 0) keys.MouseLeft = true;
@@ -1030,10 +922,7 @@ function initGame() {
     }
 
     if (e.button === 2 && ROD_TYPES.has(id)) {
-      if (id === 'halibut_harpoon' && !isAuvPlayer()) {
-        showToast('🔒 Халибут гарпун доступен только для Аува!');
-        return;
-      }
+      if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут гарпун доступен только для Аува!'); return; }
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
@@ -1047,10 +936,7 @@ function initGame() {
     if (e.button === 0 && ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'break_block', x: gp.x, y: gp.y, z: gp.z }));
     } else if (e.button === 2 && !GEAR_TYPES.has(id) && id !== 'sword' && id !== 'swordfish' && id !== 'manta_ray') {
-      if (hit.object.userData.isRotating) {
-        showToast('⏸️ Останови подшипник на [E], чтобы ставить блоки!');
-        return;
-      }
+      if (hit.object.userData.isRotating) { showToast('⏸️ Останови подшипник на [E], чтобы ставить блоки!'); return; }
       const n = hit.face.normal, tx = gp.x + Math.round(n.x), ty = gp.y + Math.round(n.y), tz = gp.z + Math.round(n.z);
       if (id === 'egg_blaze' || id === 'egg_blaze2' || id === 'egg_wolf') {
         const mType = id === 'egg_blaze2' ? 'blaze2' : (id === 'egg_blaze' ? 'blaze' : 'wolf');
@@ -1073,54 +959,28 @@ function initGame() {
     if (document.getElementById('chat-input').style.display === 'block') return;
     if (e.code === 'KeyT') { e.preventDefault(); toggleChat(); return; }
     if (e.code === 'KeyB' || e.code === 'KeyI') {
-      if (document.getElementById('inv-modal').style.display === 'flex') {
-        document.getElementById('inv-modal').style.display = 'none';
-        renderer.domElement.requestPointerLock();
-      } else if (!isAnyModalOpen()) openInventory();
+      if (document.getElementById('inv-modal').style.display === 'flex') { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); }
+      else if (!isAnyModalOpen()) openInventory();
       return;
     }
     if (e.code === 'Space' && !e.repeat && playerStats.hasWings && !seatedPos) {
       const now = performance.now();
-      if (!onGround && now - lastSpaceTap < 320) {
-        isFlying = !isFlying;
-        playerVel.y = 0;
-        showToast(isFlying ? '🪽 Полёт включён!' : '🪽 Полёт выключен');
-      }
+      if (!onGround && now - lastSpaceTap < 320) { isFlying = !isFlying; playerVel.y = 0; showToast(isFlying ? '🪽 Полёт включён!' : '🪽 Полёт выключен'); }
       lastSpaceTap = now;
     }
     keys[e.code] = true;
-    if (e.code === 'KeyR') {
-      dirIdx = (dirIdx + 1) % DIR_ORDER.length;
-      const d = DIR_ORDER.at(dirIdx);
-      document.getElementById('dir-badge').textContent = `Сторона [R]: ${DIR_NAMES[d]}`;
-    }
+    if (e.code === 'KeyR') { dirIdx = (dirIdx + 1) % DIR_ORDER.length; const d = DIR_ORDER.at(dirIdx); document.getElementById('dir-badge').textContent = `Сторона [R]: ${DIR_NAMES[d]}`; }
     if (e.code === 'KeyE') {
-      if (seatedPos) {
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: seatedPos.x, y: seatedPos.y, z: seatedPos.z }));
-        seatedPos = null;
-        lastDriveSend = '';
-        return;
-      }
-      const hit = getAimHit();
-      if (!hit) return;
+      if (seatedPos) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: seatedPos.x, y: seatedPos.y, z: seatedPos.z })); seatedPos = null; lastDriveSend = ''; return; }
+      const hit = getAimHit(); if (!hit) return;
       const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
-      const b = getBlockAt(gp.x, gp.y, gp.z);
-      if (!b) return;
-      if (b.type === 'seat' || b.type === 'seat2') {
-        seatedPos = { x: gp.x, y: gp.y, z: gp.z, type: b.type };
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z }));
-      } else if (ws && ws.readyState === 1) {
-        ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z, down: e.shiftKey }));
-        if (b.type === 'lift') showToast(e.shiftKey ? '⬇️ Лифт вниз' : '⬆️ Лифт вверх');
-      }
+      const b = getBlockAt(gp.x, gp.y, gp.z); if (!b) return;
+      if (b.type === 'seat' || b.type === 'seat2') { seatedPos = { x: gp.x, y: gp.y, z: gp.z, type: b.type }; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z })); }
+      else if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z, down: e.shiftKey })); if (b.type === 'lift') showToast(e.shiftKey ? '⬇️ Лифт вниз' : '⬆️ Лифт вверх'); }
     }
-    if (e.code.startsWith('Digit')) {
-      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
-      if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); }
-    }
+    if (e.code.startsWith('Digit')) { const idx = parseInt(e.code.replace('Digit', ''), 10) - 1; if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); } }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-
   let lastT = performance.now(), syncT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
@@ -1134,9 +994,10 @@ function initGame() {
     if (swordSwing > 0) {
       swordSwing = Math.max(0, swordSwing - dt * 5);
       handSword.rotation.x = 0.25 + Math.sin(swordSwing * Math.PI) * 1.1;
+      handFishSword.rotation.x = Math.sin(swordSwing * Math.PI) * 0.9;
       handHarpoon.position.z = -0.78 - Math.sin(swordSwing * Math.PI) * 0.45;
     }
-    updateFishingMinigame(dt, now);
+    updateFishingMinigame(dt);
     updatePhysics(dt, now);
     updateTerrainAroundPlayer();
     camera.position.set(playerPos.x, playerPos.y + 1.65 * playerStats.scale, playerPos.z);
@@ -1150,8 +1011,18 @@ function initGame() {
       if (ud && ud.body && ud.headPivot) {
         ud.body.rotation.x += ((rp.flying ? -Math.PI / 2 : 0) - ud.body.rotation.x) * Math.min(1, dt * 10);
         ud.headPivot.rotation.x = -ud.body.rotation.x + (rp.targetPitch || 0) * 0.5;
-        if (ud.extSword) ud.extSword.visible = !!rp.holdingSword;
+        const hi = rp.heldItem || '';
+        if (ud.extSword) ud.extSword.visible = (hi === 'sword');
+        if (ud.extFishSword) ud.extFishSword.visible = (hi === 'swordfish' || hi === 'flame_swordfish');
+        if (ud.extRod) ud.extRod.visible = ['wooden_rod', 'iron_rod', 'steel_rod', 'void_weaver_rod'].includes(hi);
+        if (ud.extHarpoon) ud.extHarpoon.visible = ['wooden_spear', 'stone_spear', 'iron_spear', 'steel_spear', 'steel_harpoon', 'halibut_harpoon'].includes(hi);
+        if (ud.extManta) ud.extManta.visible = (hi === 'manta_ray');
         if (ud.armR) ud.armR.rotation.x = rp.swing ? -1.4 : 0;
+        if (ud.legL && ud.legR) {
+          const kick = rp.flying ? Math.sin(now * 0.01) * 0.35 : 0;
+          ud.legL.rotation.x = kick;
+          ud.legR.rotation.x = -kick;
+        }
         if (ud.wingL && ud.wingR) {
           const flap = rp.flying ? Math.sin(now * 0.012) * 0.45 + 0.55 : 0.35;
           ud.wingL.rotation.y = flap;
@@ -1160,11 +1031,16 @@ function initGame() {
       }
     });
     const hit = getAimHit();
-    if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
+    if (hit) {
+      highlightBox.visible = true;
+      highlightBox.position.copy(hit.object.position);
+    } else {
+      highlightBox.visible = false;
+    }
     if ((syncT += dt) > 0.08 && ws && ws.readyState === 1) {
       syncT = 0;
-      const holdingSword = !!(hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id === 'sword');
-      ws.send(JSON.stringify({ type: 'move', x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw, pitch, flying: isFlying, holdingSword, swing: swordSwing > 0.1 }));
+      const heldItem = (hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id) || '';
+      ws.send(JSON.stringify({ type: 'move', x: playerPos.x, y: playerPos.y, z: playerPos.z, yaw, pitch, flying: isFlying, heldItem, swing: swordSwing > 0.1 }));
     }
     renderer.render(scene, camera);
   }
