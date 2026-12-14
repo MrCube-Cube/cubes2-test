@@ -74,10 +74,17 @@
 <div id="fishing-ui">
   <div id="fish-title" style="font-weight:700;font-size:14px;color:#38bdf8;">🎣 Клюёт! Удерживай ЛКМ!</div>
   <div id="fish-mods" style="font-size:11px;color:#facc15;margin-top:2px;"></div>
-  <div id="fish-bar-track"><div id="fish-zone" style="left:20%;width:28%;"></div><div id="fish-cursor" style="left:30%;"></div></div>
-  <div id="fish-prog-wrap"><div id="fish-prog-bar"></div></div>
-  <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Зажми ЛКМ вправо • Отпусти влево • F — подсечь/атака гарпуном</div>
+  <div id="rod-game-wrap">
+    <div id="fish-bar-track"><div id="fish-zone" style="left:20%;width:28%;"></div><div id="fish-cursor" style="left:30%;"></div></div>
+    <div id="fish-prog-wrap"><div id="fish-prog-bar"></div></div>
+    <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Зажми ЛКМ вправо • Отпусти влево</div>
+  </div>
+  <div id="harpoon-game-wrap" style="display:none;margin-top:6px;">
+    <canvas id="harpoon-canvas" width="390" height="220" style="background:#020617;border:1px solid #38bdf8;border-radius:8px;"></canvas>
+    <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Уворачивайся на <b>A / D</b> до самого дна! Глубина: <span id="hp-depth-lbl">0</span> м</div>
+  </div>
 </div>
+
 
 <div id="chat-box"><div id="chat-log"></div><input id="chat-input" type="text" placeholder="Сообщение..."></div>
 <div id="hotbar"></div>
