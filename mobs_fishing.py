@@ -112,7 +112,7 @@ async def step_fishing(dt, players, broadcast):
             if b_here and b_here.get("type") in ("water", "saltwater", "lava"):
                 bob["landed"] = True
                 bob["biome"] = "freshwater" if b_here["type"] == "water" else b_here["type"]
-                bob["y"] = float(round(bob["y"])) + 0.35
+                bob["y"] = float(round(bob["y"])) + 0.62
             elif abs(bob["x"]) > 500 or abs(bob["z"]) > 500 or bob["y"] < -490:
                 bob["landed"] = True
                 bob["biome"] = "void"
@@ -120,7 +120,7 @@ async def step_fishing(dt, players, broadcast):
                 bobbers.pop(pid, None)
                 await broadcast({"type": "toast_to", "to": pid, "text": "⚠️ Поплавок упал на сушу!"})
                 continue
-        else:
+            else:
             if bob["hooked"] is None:
                 bob["wait_t"] -= dt
                 if bob["wait_t"] <= 0:
@@ -129,14 +129,27 @@ async def step_fishing(dt, players, broadcast):
                         bobbers.pop(pid, None)
                         await broadcast({"type": "toast_to", "to": pid, "text": f"🔥 {gear['name']} не выдержала стихию ({bob['biome']})!"})
                         continue
+                    # Считаем реальную глубину в блоках воды под поплавком!
+                    depth = 1
+                    bx_r, by_r, bz_r = round(bob["x"]), round(bob["y"] - 0.6), round(bob["z"])
+                    for dy in range(0, -40, -1):
+                        wb = get_block(bx_r, by_r + dy, bz_r)
+                        if wb and wb.get("type") in ("water", "saltwater", "lava"):
+                            depth += 1
+                        elif bob["biome"] == "void" and dy > -18:
+                            depth += 1
+                        else:
+                            break
                     catch_data = roll_fish_catch(bob["biome"], bob["gear"])
                     bob["hooked"] = catch_data
                     await broadcast({
                         "type": "fish_bite",
                         "to": pid,
                         "gear": gear,
-                        "catch": catch_data
+                        "catch": catch_data,
+                        "depth": max(4, depth)
                     })
+
 
 async def step_mobs(dt, players, broadcast):
     if mobs and players:
