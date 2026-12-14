@@ -7,9 +7,11 @@ from aiohttp import web
 
 from world_gen import DIRS_6, DIR_ORDER, world_mods, key_str, get_block, set_block, save_world_to_disk, load_world_from_disk
 from mechanics import vehicles, elevators, bearings, magnets, get_slime_structure, step_mechanics, step_pistons
-from mobs_fishing import mobs, fireballs, spawn_mob, step_mobs
+from mobs_fishing import mobs, fireballs, bobbers, wild_fish, spawn_mob, cast_bobber, step_mobs, step_fishing
+from fishing_data import GEAR_DB
 
 players = {}
+ship_harpoon_cd = {}
 
 RACES = {
     "human":  {"name": "Человек", "hp": 100, "speed": 1.0,  "jump": 1.0,  "scale": 1.0},
@@ -29,7 +31,6 @@ async def broadcast(msg, exclude=None):
             await ws.send_str(raw)
         except Exception:
             players.pop(ws, None)
-
 async def engine_loop():
     dt = 0.05
     piston_t = 0.0
@@ -54,10 +55,17 @@ async def engine_loop():
             await step_pistons(broadcast)
 
         await step_mobs(dt, players, broadcast)
-        if mob_net_t >= 0.1 and (mobs or fireballs):
-            mob_net_t = 0.0
-            await broadcast({"type": "mobs", "mobs": mobs, "fireballs": fireballs})
+        await step_fishing(dt, players, broadcast)
 
+        if mob_net_t >= 0.1 and (mobs or fireballs or bobbers or wild_fish):
+            mob_net_t = 0.0
+            await broadcast({
+                "type": "mobs",
+                "mobs": mobs,
+                "fireballs": fireballs,
+                "bobbers": bobbers,
+                "wild_fish": wild_fish
+            })
 async def handle_player_message(ws, data):
     p = players.get(ws)
     if not p:
@@ -85,8 +93,21 @@ async def handle_player_message(ws, data):
         p["x"], p["y"], p["z"] = 0.0, 18.0, 0.0
         await broadcast({"type": "player_update", "player": p, "respawned": True})
     elif mtype == "move":
-        p.update({"x": float(data.get("x", p["x"])), "y": float(data.get("y", p["y"])), "z": float(data.get("z", p["z"])), "yaw": float(data.get("yaw", p["yaw"])), "pitch": float(data.get("pitch", p["pitch"]))})
-        await broadcast({"type": "player_move", "id": pid, "x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"], "pitch": p["pitch"], "flying": bool(data.get("flying")), "holdingSword": bool(data.get("holdingSword")), "swing": bool(data.get("swing"))}, exclude=ws)
+        p.update({
+            "x": float(data.get("x", p["x"])),
+            "y": float(data.get("y", p["y"])),
+            "z": float(data.get("z", p["z"])),
+            "yaw": float(data.get("yaw", p["yaw"])),
+            "pitch": float(data.get("pitch", p["pitch"]))
+        })
+        await broadcast({
+            "type": "player_move", "id": pid,
+            "x": p["x"], "y": p["y"], "z": p["z"],
+            "yaw": p["yaw"], "pitch": p["pitch"],
+            "flying": bool(data.get("flying")),
+            "holdingSword": bool(data.get("holdingSword")),
+            "swing": bool(data.get("swing"))
+        }, exclude=ws)
     elif mtype == "place_block":
         bx, by, bz = int(data["x"]), int(data["y"]), int(data["z"])
         if get_block(bx, by, bz) is not None:
@@ -105,6 +126,26 @@ async def handle_player_message(ws, data):
         bearings.pop(ek, None)
         magnets.pop(ek, None)
         await broadcast({"type": "block_remove", "x": bx, "y": by, "z": bz})
+    elif mtype == "cast_bobber":
+        gear_id = str(data.get("gear", "wooden_rod"))
+        cast_bobber(pid, p, gear_id, float(data.get("dx", 0)), float(data.get("dy", 0)), float(data.get("dz", -1)))
+    elif mtype == "fish_result":
+        bob = bobbers.pop(pid, None)
+        if data.get("success") and bob and bob.get("hooked"):
+            caught = bob["hooked"]
+            await ws.send_str(json.dumps({"type": "fish_caught", "catch": caught}))
+            f_name = caught["fish"]["name"]
+            mut_name = caught["mutation"]["name"]
+            prefix = f"{mut_name} " if mut_name else ""
+            await broadcast({"type": "chat", "name": "🎣 Улов", "race": p["name"], "text": f"Вытянул: {prefix}{f_name} ({caught['weight']} кг)!"})
+    elif mtype == "eat_fish":
+        heal = max(5, min(200, int(data.get("heal", 20))))
+        dmg = int(data.get("damage", 0))
+        if dmg > 0:
+            p["hp"] = max(1, p["hp"] - dmg)
+        else:
+            p["hp"] = min(p["maxHp"], p["hp"] + heal)
+        await broadcast({"type": "player_update", "player": p})
     elif mtype == "interact":
         bx, by, bz = int(data["x"]), int(data["y"]), int(data["z"])
         if pid in vehicles:
@@ -146,6 +187,20 @@ async def handle_player_message(ws, data):
             tx, ty, tz = bx + ddx, by + ddy, bz + ddz
             set_block(tx, ty, tz, None)
             await broadcast({"type": "block_remove", "x": tx, "y": ty, "z": tz})
+        elif b["type"] == "ship_harpoon":
+            now = asyncio.get_event_loop().time()
+            hk = key_str(bx, by, bz)
+            if now - ship_harpoon_cd.get(hk, 0) < 8.0:
+                await ws.send_str('{"type":"toast","text":"⏳ Корабельный гарпун перезаряжается (8 сек)"}')
+                return
+            ship_harpoon_cd[hk] = now
+            ddx, ddy, ddz = DIRS_6.get(b.get("dir", "N"), (0, 0, -1))
+            await ws.send_str('{"type":"toast","text":"🔱 ВЫСТРЕЛ КОРАБЕЛЬНОГО ГАРПУНА (-120 HP)!"}')
+            for mid, m in list(mobs.items()):
+                if math.dist((bx + ddx * 8, by + ddy * 8, bz + ddz * 8), (m["x"], m["y"], m["z"])) < 10.0:
+                    m["hp"] -= 120
+                    if m["hp"] <= 0:
+                        mobs.pop(mid, None)
     elif mtype == "drive_input" and pid in vehicles:
         vehicles[pid]["dx"] = max(-1, min(1, int(data.get("dx", 0))))
         vehicles[pid]["dy"] = max(-1, min(1, int(data.get("dy", 0))))
@@ -158,7 +213,7 @@ async def handle_player_message(ws, data):
         tx, ty, tz = float(data["x"]), float(data["y"]), float(data["z"])
         dmg = int(data.get("damage", 25))
         for mid, m in list(mobs.items()):
-            if math.dist((tx, ty, tz), (m["x"], m["y"], m["z"])) < 3.0:
+            if math.dist((tx, ty, tz), (m["x"], m["y"], m["z"])) < 3.2:
                 m["hp"] -= dmg
                 if m["hp"] <= 0:
                     mobs.pop(mid, None)
@@ -205,6 +260,7 @@ async def websocket_handler(request):
                     print("Msg error:", e)
     finally:
         left = players.pop(ws, None)
+        bobbers.pop(pid, None)
         if left:
             vehicles.pop(left["id"], None)
             await broadcast({"type": "player_leave", "id": left["id"]})
