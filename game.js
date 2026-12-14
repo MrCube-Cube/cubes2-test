@@ -143,6 +143,24 @@ function initGame() {
     return getBaseBlock(x, y, z);
   }
 
+  function makeHarpoonTurretMesh() {
+    const g = new THREE.Group();
+    const baseM = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    const darkM = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const tipM = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), baseM);
+    base.position.y = -0.28;
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.52), baseM);
+    stand.position.y = 0.05;
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.85), darkM);
+    barrel.position.set(0, 0.28, -0.1);
+    const spear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 4), tipM);
+    spear.rotation.x = -Math.PI / 2;
+    spear.position.set(0, 0.28, -0.72);
+    g.add(base, stand, barrel, spear);
+    return g;
+  }
+
   function syncBlockMesh(x, y, z) {
     const k = `${x},${y},${z}`;
     const b = getBlockAt(x, y, z);
@@ -151,20 +169,21 @@ function initGame() {
       if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
       return;
     }
-    if (!mesh) {
-      mesh = new THREE.Mesh(boxGeo, getBlockMaterials(b.type));
-      mesh.position.set(x, y, z);
-      mesh.userData.gridPos = { x, y, z };
+    if (!mesh || mesh.userData.bType !== b.type) {
+      if (mesh) scene.remove(mesh);
+      mesh = (b.type === 'ship_harpoon')
+        ? makeHarpoonTurretMesh()
+        : new THREE.Mesh(boxGeo, getBlockMaterials(b.type));
+      mesh.userData.bType = b.type;
       scene.add(mesh);
       blockMeshes.set(k, mesh);
-    } else {
-      mesh.material = getBlockMaterials(b.type);
-      mesh.position.set(x, y, z);
-      mesh.userData.gridPos = { x, y, z };
     }
+    mesh.position.set(x, y, z);
+    mesh.userData.gridPos = { x, y, z };
     mesh.userData.isRotating = false;
     applyBlockOrientation(mesh, b.dir || 'N');
   }
+
 
   function revealNeighbors(x, y, z) {
     for (let dx = -1; dx <= 1; dx++) {
