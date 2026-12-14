@@ -29,73 +29,81 @@ def is_solid_mob(x, y, z):
     b = get_block(round(x), round(y), round(z))
     return b is not None and b.get("type") not in ("water", "saltwater", "lava")
 
-def detect_liquid_biome(x, y, z):
+def is_swim_medium(x, y, z):
     if abs(x) > 500 or abs(z) > 500:
         return "void"
-    for dy in range(0, -14, -1):
-        b = get_block(round(x), round(y + dy), round(z))
-        if not b:
-            continue
-        t = b.get("type")
-        if t == "lava":
-            return "lava"
-        if t == "saltwater":
-            return "saltwater"
-        if t == "water":
-            return "freshwater"
-        return None
-    return "void"
+    b = get_block(round(x), round(y), round(z))
+    if b and b.get("type") in ("water", "saltwater"):
+        return "freshwater" if b["type"] == "water" else "saltwater"
+    return None
 
 def cast_bobber(pid, p, gear_id, dx, dy, dz):
     if pid in bobbers:
         bobbers.pop(pid, None)
         return None
-    bx = p["x"] + dx * 4.5
-    by = p["y"] + 1.4 + dy * 2.0
-    bz = p["z"] + dz * 4.5
+    bx = p["x"] + dx * 3.5
+    by = p["y"] + 1.4 + dy * 1.5
+    bz = p["z"] + dz * 3.5
     bobbers[pid] = {
         "owner": pid,
         "gear": gear_id,
         "x": bx,
         "y": by,
         "z": bz,
-        "vx": dx * 9.0,
-        "vy": max(2.5, dy * 6.0 + 3.0),
-        "vz": dz * 9.0,
+        "vx": dx * 9.5,
+        "vy": max(2.2, dy * 6.0 + 2.8),
+        "vz": dz * 9.5,
         "landed": False,
         "biome": None,
-        "wait_t": random.uniform(2.0, 4.5),
+        "wait_t": random.uniform(2.0, 4.2),
         "hooked": None
     }
     return bobbers[pid]
 
 async def step_fishing(dt, players, broadcast):
-    # Живые косяки 3D-рыб рядом с игроками
-    if players and len(wild_fish) < 18 and random.random() < 0.12:
+    if players and len(wild_fish) < 20 and random.random() < 0.25:
         p = random.choice(list(players.values()))
-        fx = p["x"] + random.uniform(-16, 16)
-        fz = p["z"] + random.uniform(-16, 16)
-        fy = p["y"] + random.uniform(-4, 2)
-        biome = detect_liquid_biome(fx, fy, fz)
-        if biome in ("freshwater", "saltwater", "void"):
+        fx = p["x"] + random.uniform(-22, 22)
+        fz = p["z"] + random.uniform(-22, 22)
+        if (abs(fx) > 500 or abs(fz) > 500) and p["y"] < 80:
+            fy = p["y"] + random.uniform(-6, 6)
             fid = str(random.randint(100000, 999999))
-            is_whale = (biome == "void" and random.random() < 0.12)
+            is_whale = (random.random() < 0.18)
             wild_fish[fid] = {
-                "biome": biome,
-                "kind": "void_whale" if is_whale else ("ocean_fish" if biome == "saltwater" else ("void_fish" if biome == "void" else "river_fish")),
-                "x": fx,
-                "y": fy - 1.5,
-                "z": fz,
-                "yaw": random.uniform(0, 6.28),
-                "life": 35.0
+                "biome": "void",
+                "kind": "void_whale" if is_whale else "void_fish",
+                "x": fx, "y": fy, "z": fz,
+                "yaw": random.uniform(0, 6.28), "life": 40.0
             }
+        else:
+            for check_y in range(-3, -14, -1):
+                med = is_swim_medium(fx, check_y, fz)
+                if med in ("freshwater", "saltwater") and is_swim_medium(fx, check_y + 1, fz) == med:
+                    fid = str(random.randint(100000, 999999))
+                    wild_fish[fid] = {
+                        "biome": med,
+                        "kind": "ocean_fish" if med == "saltwater" else "river_fish",
+                        "x": fx, "y": float(check_y) - 0.2, "z": fz,
+                        "yaw": random.uniform(0, 6.28), "life": 35.0
+                    }
+                    break
 
     for fid, wf in list(wild_fish.items()):
         wf["life"] -= dt
-        wf["yaw"] += math.sin(wf["life"] * 0.7) * 0.6 * dt
-        spd = 1.8 if wf["kind"] == "void_whale" else 2.4
-        wf["x"] += -math.sin(wf["yaw"]) * spd * dt
-        wf["z"] += -math.cos(wf["yaw"]) * spd * dt
+        spd = 1.8 if wf["kind"] == "void_whale" else 2.2
+        nx = wf["x"] - math.sin(wf["yaw"]) * spd * dt
+        nz = wf["z"] - math.cos(wf["yaw"]) * spd * dt
+        if wf["biome"] == "void":
+            if abs(nx) <= 505 and abs(nz) <= 505:
+                wf["yaw"] += 2.2
+            else:
+                wf["x"], wf["z"] = nx, nz
+        else:
+            if is_swim_medium(nx, wf["y"], nz) == wf["biome"]:
+                wf["x"], wf["z"] = nx, nz
+                wf["yaw"] += math.sin(wf["life"] * 0.8) * 0.5 * dt
+            else:
+                wf["yaw"] += 2.4
         if wf["life"] <= 0:
             wild_fish.pop(fid, None)
 
@@ -120,7 +128,7 @@ async def step_fishing(dt, players, broadcast):
                 bobbers.pop(pid, None)
                 await broadcast({"type": "toast_to", "to": pid, "text": "⚠️ Поплавок упал на сушу!"})
                 continue
-            else:
+        else:
             if bob["hooked"] is None:
                 bob["wait_t"] -= dt
                 if bob["wait_t"] <= 0:
@@ -129,7 +137,6 @@ async def step_fishing(dt, players, broadcast):
                         bobbers.pop(pid, None)
                         await broadcast({"type": "toast_to", "to": pid, "text": f"🔥 {gear['name']} не выдержала стихию ({bob['biome']})!"})
                         continue
-                    # Считаем реальную глубину в блоках воды под поплавком!
                     depth = 1
                     bx_r, by_r, bz_r = round(bob["x"]), round(bob["y"] - 0.6), round(bob["z"])
                     for dy in range(0, -40, -1):
@@ -149,7 +156,6 @@ async def step_fishing(dt, players, broadcast):
                         "catch": catch_data,
                         "depth": max(4, depth)
                     })
-
 
 async def step_mobs(dt, players, broadcast):
     if mobs and players:
