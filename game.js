@@ -5,12 +5,19 @@ window.addEventListener('DOMContentLoaded', () => {
   document.head.appendChild(s);
 });
 
+const BESTIARY_CATALOG = [
+  ['void_krill','Пустотный криль','void','common'],['ghost_bleak','Призрачная уклейка','void','common'],['shard_crucian','Осколочный карась','void','common'],['faceless_gudgeon','Безликий пескарь','void','uncommon'],['bone_roach','Костяная плотва','void','uncommon'],['star_ray','Звездный скат','void','rare'],['void_eel','Пустотный угорь','void','rare'],['gravity_puffer','Гравитационная фугу','void','rare'],['phantom_angler','Фантомный удильщик','void','legendary'],['astral_sturgeon','Астральный осетр','void','legendary'],['chrono_carp','Хроно-карп','void','legendary'],['spark_devourer','Пожиратель искр','void','mythic'],['void_skeleton_whale','Пустотный скелет синего кита','void','mythic'],['abyssal_leviathan','Бездонный левиафан','void','mythic'],['void_worm','Червь пустоты','void','secret'],['ghost_nessie','Призрачный Несси','void','exotic'],['bone_nessie','Костяной Несси','void','exotic'],['styx_angler','Стикс англер','void','exotic'],['ancient_void_worm','Древний червь пустоты','void','apex'],['phantom_ancient_void_worm','Фантом Древнего червя','void','apex'],
+  ['cube_crucian','Карась-кубик','freshwater','common'],['river_perch','Речной окунь','freshwater','common'],['swamp_rotan','Болотный ротан','freshwater','common'],['roach','Плотва','freshwater','common'],['driller_gudgeon','Пескарь-бурильщик','freshwater','uncommon'],['mirror_carp','Зеркальный карп','freshwater','uncommon'],['tiger_ruffe','Тигровый ерш','freshwater','uncommon'],['brook_trout','Ручьевая форель','freshwater','rare'],['trap_pike','Щука-капкан','freshwater','rare'],['electric_eel','Электрический угорь','freshwater','rare'],['chameleon_tench','Линь-хамелеон','freshwater','rare'],['two_headed_catfish','Двухголовый сом','freshwater','legendary'],['crystal_grayling','Кристальный хариус','freshwater','legendary'],['tsar_sturgeon','Царь-осетр','freshwater','legendary'],['alligator_gar','Аллигаторова щука','freshwater','mythic'],['river_tiger_taimen','Речной тигр (Таймень)','freshwater','mythic'],['ancient_paddlefish','Древний веслонос','freshwater','secret'],['lake_behemoth','Озерный бегемот','freshwater','exotic'],['wish_goldfish','Золотая рыбка-желание','freshwater','exotic'],['waterfall_spirit','Дух Водопада','freshwater','apex'],
+  ['pixel_cod','Пиксельная треска','saltwater','common'],['clownfish','Рыба-клоун','saltwater','common'],['sea_urchin','Морской еж-шар','saltwater','common'],['torpedo_mackerel','Скумбрия-торпеда','saltwater','uncommon'],['butterflyfish','Рыба-бабочка','saltwater','uncommon'],['carpet_flounder','Камбала-коврик','saltwater','uncommon'],['pipe_moray','Мурена-труба','saltwater','rare'],['pufferfish','Рыба-фугу','saltwater','rare'],['fan_lionfish','Крылатка-веер','saltwater','rare'],['swordfish','Рыба-меч','saltwater','legendary'],['hammerhead_shark','Акула-молот','saltwater','legendary'],['manta_ray','Скат-манта','saltwater','legendary'],['bluefin_tuna','Синеперый тунец','saltwater','mythic'],['tiger_shark','Тигровая акула','saltwater','mythic'],['mola_mola','Рыба-луна','saltwater','mythic'],['oarfish','Сельдяной король','saltwater','secret'],['coelacanth','Латимерия','saltwater','exotic'],['ghost_megalodon','Мегалодон-призрак','saltwater','exotic'],['kraken_squid','Кракен-кальмар','saltwater','exotic'],['abyss_leviathan_king','Левиафан Бездны','saltwater','apex'],
+  ['coal_gudgeon','Угольный пескарь','lava','common'],['ash_roach','Пепельная плотва','lava','common'],['magma_crucian','Магмовый карась','lava','uncommon'],['obsidian_perch','Обсидиановый окунь','lava','uncommon'],['fire_lionfish','Огненная крылатка','lava','rare'],['sulfur_eel','Серный угорь','lava','rare'],['basalt_flounder','Базальтовая камбала','lava','rare'],['pyro_puffer','Пиро-фугу','lava','legendary'],['lava_ray','Лавовый скат','lava','legendary'],['flame_swordfish','Пламенная рыба-меч','lava','mythic'],['magma_angler','Магмовый удильщик','lava','mythic'],['salamander_dragon','Саламандра-дракон','lava','secret'],['phoenix_carp','Феникс-карп','lava','exotic'],['obsidian_leviathan','Обсидиановый Левиафан','lava','exotic'],['core_overlord','Повелитель Ядра','lava','apex']
+];
+
 function initGame() {
-  const hotbar = new Array(
-    ALL_ITEMS.at(0), ALL_ITEMS.at(2), ALL_ITEMS.at(8),
-    ALL_ITEMS.at(12), ALL_ITEMS.at(14), ALL_ITEMS.at(18),
-    ALL_ITEMS.at(21), ALL_ITEMS.at(25), ALL_ITEMS.at(27)
-  );
+  const hotbar = [
+    ALL_ITEMS.at(0), ALL_ITEMS.at(3), ALL_ITEMS.at(9),
+    ALL_ITEMS.at(13), ALL_ITEMS.at(15), ALL_ITEMS.at(22),
+    ALL_ITEMS.at(28), ALL_ITEMS.at(32), ALL_ITEMS.at(40)
+  ];
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x60a5fa);
   scene.fog = new THREE.Fog(0x93c5fd, 12, 30);
@@ -28,6 +35,7 @@ function initGame() {
   sunDisc.position.set(160, 260, -180);
   scene.add(sunDisc);
 
+  // 3D-предметы в руке: Меч, Удочка, Гарпун/Копьё
   const handSword = new THREE.Group();
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 0.14), new THREE.MeshLambertMaterial({ color: 0x22d3ee }));
   blade.position.y = 0.42;
@@ -38,7 +46,28 @@ function initGame() {
   handSword.position.set(0.55, -0.45, -0.8);
   handSword.rotation.set(0.25, -0.2, 0.15);
   handSword.visible = false;
-  camera.add(handSword);
+
+  const handRod = new THREE.Group();
+  const rodShaft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.15, 0.04), new THREE.MeshLambertMaterial({ color: 0x92400e }));
+  rodShaft.position.y = 0.48;
+  const rodReel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+  rodReel.position.set(0, 0.08, -0.05);
+  handRod.add(rodShaft, rodReel);
+  handRod.position.set(0.55, -0.42, -0.78);
+  handRod.rotation.set(-0.55, -0.15, 0.1);
+  handRod.visible = false;
+
+  const handHarpoon = new THREE.Group();
+  const hpShaft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 0.05), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+  hpShaft.position.y = 0.52;
+  const hpTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 4), new THREE.MeshLambertMaterial({ color: 0x22d3ee }));
+  hpTip.position.y = 1.28;
+  handHarpoon.add(hpShaft, hpTip);
+  handHarpoon.position.set(0.55, -0.42, -0.78);
+  handHarpoon.rotation.set(-0.75, -0.15, 0.1);
+  handHarpoon.visible = false;
+
+  camera.add(handSword, handRod, handHarpoon);
   scene.add(camera);
   let swordSwing = 0;
 
@@ -47,9 +76,16 @@ function initGame() {
   const blockMeshes = new Map();
   const remotePlayers = new Map();
   const mobsMap = new Map();
-  const fireballsArr = new Array();
+  const bobberMeshes = new Map();
+  const wildFishMeshes = new Map();
+  const fireballsArr = [];
   let renderDistance = 30;
   let selfId = null;
+
+  function isAuvPlayer() {
+    const n = (document.getElementById('ed-name').value || '').trim().toLowerCase();
+    return n === 'аув' || n === 'auv';
+  }
 
   function getBlockAt(x, y, z) {
     const k = `${x},${y},${z}`;
@@ -61,10 +97,7 @@ function initGame() {
     const b = getBlockAt(x, y, z);
     let mesh = blockMeshes.get(k);
     if (!b) {
-      if (mesh) {
-        scene.remove(mesh);
-        blockMeshes.delete(k);
-      }
+      if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
       return;
     }
     if (!mesh) {
@@ -87,9 +120,7 @@ function initGame() {
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
           if (dx === 0 && dy === 0 && dz === 0) continue;
-          const nx = x + dx;
-          const ny = y + dy;
-          const nz = z + dz;
+          const nx = x + dx, ny = y + dy, nz = z + dz;
           syncBlockMesh(nx, ny, nz);
           const m = blockMeshes.get(`${nx},${ny},${nz}`);
           if (m) m.userData.keep = true;
@@ -100,14 +131,12 @@ function initGame() {
 
   let lastChunkKey = '';
   function updateTerrainAroundPlayer() {
-    const cx = Math.floor(playerPos.x / 8);
-    const cz = Math.floor(playerPos.z / 8);
+    const cx = Math.floor(playerPos.x / 8), cz = Math.floor(playerPos.z / 8);
     const ck = `${cx},${cz},${renderDistance}`;
     if (ck === lastChunkKey) return;
     lastChunkKey = ck;
     const rad = Math.min(48, Math.max(14, Math.floor(renderDistance * 0.85)));
-    const px = Math.round(playerPos.x);
-    const pz = Math.round(playerPos.z);
+    const px = Math.round(playerPos.x), pz = Math.round(playerPos.z);
 
     blockMeshes.forEach((m, k) => {
       if (worldMods.has(k) || m.userData.keep) return;
@@ -122,7 +151,18 @@ function initGame() {
       if (Math.abs(x) > 500) continue;
       for (let z = pz - rad; z <= pz + rad; z++) {
         if (Math.abs(z) > 500) continue;
+        const edgeDist = Math.max(Math.abs(x), Math.abs(z));
+        if (edgeDist > 410) {
+          if (!blockMeshes.has(`${x},-2,${z}`) && !worldMods.has(`${x},-2,${z}`)) syncBlockMesh(x, -2, z);
+          const bh = calcTerrainH(x, z);
+          if (!blockMeshes.has(`${x},${bh},${z}`) && !worldMods.has(`${x},${bh},${z}`)) syncBlockMesh(x, bh, z);
+          continue;
+        }
         const h = calcTerrainH(x, z);
+        if (h <= -4) {
+          const topLiquidY = h <= -11 ? -11 : -4;
+          if (!blockMeshes.has(`${x},${topLiquidY},${z}`) && !worldMods.has(`${x},${topLiquidY},${z}`)) syncBlockMesh(x, topLiquidY, z);
+        }
         const minN = Math.min(
           calcTerrainH(x + 1, z), calcTerrainH(x - 1, z), calcTerrainH(x, z + 1), calcTerrainH(x, z - 1),
           calcTerrainH(x + 1, z + 1), calcTerrainH(x - 1, z - 1), calcTerrainH(x + 1, z - 1), calcTerrainH(x - 1, z + 1)
@@ -135,49 +175,32 @@ function initGame() {
       }
     }
   }
+
   function upsertRemotePlayer(p, respawned = false) {
     if (!p) return;
     if (p.id === selfId) {
-      playerStats.hp = p.hp;
-      playerStats.maxHp = p.maxHp;
-      playerStats.speed = p.speed;
-      playerStats.jump = p.jump;
-      playerStats.scale = p.scale;
+      playerStats.hp = p.hp; playerStats.maxHp = p.maxHp; playerStats.speed = p.speed; playerStats.jump = p.jump; playerStats.scale = p.scale;
       const app = p.appearance || {};
-      playerStats.hasWings = (app.accSlots || new Array()).some(s => s && s.type === 'wings');
+      playerStats.hasWings = (app.accSlots || []).some(s => s && s.type === 'wings');
       document.getElementById('hp-bar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
       document.getElementById('hp-text').textContent = `HP: ${p.hp} / ${p.maxHp}`;
       if (respawned) {
-        seatedPos = null;
-        lastDriveSend = '';
-        isFlying = false;
-        playerPos.set(p.x, p.y, p.z);
-        playerVel.set(0, 0, 0);
+        seatedPos = null; lastDriveSend = ''; isFlying = false;
+        playerPos.set(p.x, p.y, p.z); playerVel.set(0, 0, 0);
         showToast('💀 Вы погибли! Возрождение на спавне');
       }
       return;
     }
     const entry = remotePlayers.get(p.id);
     if (entry) scene.remove(entry.mesh);
-    const app = p.appearance || {};
-    const scl = p.scale || 1.0;
+    const app = p.appearance || {}, scl = p.scale || 1.0;
     const mesh = buildCharacterMesh(app, scl);
     const totalH = (0.72 * (app.lh || 1.0) + 0.24 + 0.52 * (app.th || 1.0) + 0.5) * scl;
     mesh.add(makeNameTag(p.name, p.customRaceName, app.gender, totalH / scl));
     mesh.position.set(p.x, p.y, p.z);
     scene.add(mesh);
-    remotePlayers.set(p.id, {
-      mesh,
-      targetPos: new THREE.Vector3(p.x, p.y, p.z),
-      targetYaw: p.yaw || 0,
-      targetPitch: p.pitch || 0,
-      flying: false,
-      holdingSword: false,
-      swing: false,
-      data: p
-    });
+    remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, targetPitch: p.pitch || 0, flying: false, holdingSword: false, swing: false, data: p });
   }
-
   const prevBox = document.getElementById('preview-box');
   const prevScene = new THREE.Scene();
   prevScene.background = new THREE.Color(0x1e3a8a);
@@ -191,59 +214,34 @@ function initGame() {
   prevRenderer.setSize(prevBox.clientWidth || 300, 155);
   prevBox.appendChild(prevRenderer.domElement);
 
-  let previewModel = null;
-  let prevYaw = 0.4;
-  let prevPitch = 0.1;
-  let prevDragging = false;
-  let prevLastX = 0;
-  let prevLastY = 0;
-
-  prevBox.addEventListener('mousedown', e => {
-    prevDragging = true;
-    prevLastX = e.clientX;
-    prevLastY = e.clientY;
-    prevBox.style.cursor = 'grabbing';
-  });
-  window.addEventListener('mouseup', () => {
-    prevDragging = false;
-    prevBox.style.cursor = 'grab';
-  });
+  let previewModel = null, prevYaw = 0.4, prevPitch = 0.1, prevDragging = false, prevLastX = 0, prevLastY = 0;
+  prevBox.addEventListener('mousedown', e => { prevDragging = true; prevLastX = e.clientX; prevLastY = e.clientY; prevBox.style.cursor = 'grabbing'; });
+  window.addEventListener('mouseup', () => { prevDragging = false; prevBox.style.cursor = 'grab'; });
   window.addEventListener('mousemove', e => {
     if (!prevDragging) return;
     prevYaw += (e.clientX - prevLastX) * 0.015;
     prevPitch = Math.max(-1.0, Math.min(1.0, prevPitch + (e.clientY - prevLastY) * 0.015));
-    prevLastX = e.clientX;
-    prevLastY = e.clientY;
+    prevLastX = e.clientX; prevLastY = e.clientY;
   });
+
   let activeAccSlot = 0;
-  const accSlotsData = new Array(
+  const accSlotsData = [
     { type: 'none', col: '#facc15', mod: 'none', modCol: '#38bdf8' },
     { type: 'none', col: '#38bdf8', mod: 'none', modCol: '#f43f5e' },
     { type: 'none', col: '#a855f7', mod: 'none', modCol: '#22c55e' }
-  );
+  ];
 
   function getCurrentAppearance() {
     return {
-      gender: document.getElementById('ed-gender').value,
-      skin: document.getElementById('ed-skin').value,
-      hair: document.getElementById('ed-hair').value,
-      hairCol: document.getElementById('ed-haircol').value,
+      gender: document.getElementById('ed-gender').value, skin: document.getElementById('ed-skin').value,
+      hair: document.getElementById('ed-hair').value, hairCol: document.getElementById('ed-haircol').value,
       eyeStyle: document.getElementById('ed-eyes').value,
-      shirt: document.getElementById('ed-shirt').value,
-      pants: document.getElementById('ed-pants').value,
+      shirt: document.getElementById('ed-shirt').value, pants: document.getElementById('ed-pants').value,
       accSlots: JSON.parse(JSON.stringify(accSlotsData)),
-      tw: parseFloat(document.getElementById('ed-tw').value),
-      th: parseFloat(document.getElementById('ed-th').value),
-      td: parseFloat(document.getElementById('ed-td').value),
-      aw: parseFloat(document.getElementById('ed-aw').value),
-      ah: parseFloat(document.getElementById('ed-ah').value),
-      ad: parseFloat(document.getElementById('ed-ad').value),
-      lw: parseFloat(document.getElementById('ed-lw').value),
-      lh: parseFloat(document.getElementById('ed-lh').value),
-      ld: parseFloat(document.getElementById('ed-ld').value),
-      hw: parseFloat(document.getElementById('ed-hw').value),
-      hd: parseFloat(document.getElementById('ed-hd').value),
-      chest: parseFloat(document.getElementById('ed-chest').value)
+      tw: parseFloat(document.getElementById('ed-tw').value), th: parseFloat(document.getElementById('ed-th').value), td: parseFloat(document.getElementById('ed-td').value),
+      aw: parseFloat(document.getElementById('ed-aw').value), ah: parseFloat(document.getElementById('ed-ah').value), ad: parseFloat(document.getElementById('ed-ad').value),
+      lw: parseFloat(document.getElementById('ed-lw').value), lh: parseFloat(document.getElementById('ed-lh').value), ld: parseFloat(document.getElementById('ed-ld').value),
+      hw: parseFloat(document.getElementById('ed-hw').value), hd: parseFloat(document.getElementById('ed-hd').value), chest: parseFloat(document.getElementById('ed-chest').value)
     };
   }
 
@@ -254,26 +252,194 @@ function initGame() {
     prevCam.position.set(0, 1.15 * scl, 3.4 * scl);
     prevScene.add(previewModel);
   }
-  refreshPreviewModel();
 
+  // Бестиарий + Локальное сохранение профиля
+  const caughtBestiary = JSON.parse(localStorage.getItem('cubes2_bestiary') || '{}');
+  function saveBestiary() {
+    localStorage.setItem('cubes2_bestiary', JSON.stringify(caughtBestiary));
+    document.getElementById('bestiary-count').textContent = Object.keys(caughtBestiary).length;
+  }
+  function renderBestiary(filter = 'all') {
+    const grid = document.getElementById('bestiary-grid');
+    grid.innerHTML = '';
+    BESTIARY_CATALOG.forEach(item => {
+      const id = item.at(0), name = item.at(1), biome = item.at(2), rar = item.at(3);
+      if (filter !== 'all' && biome !== filter) return;
+      const rec = caughtBestiary[id];
+      const card = document.createElement('div');
+      card.className = 'fish-card' + (rec ? ' caught' : '');
+      card.innerHTML = rec
+        ? `<div style="font-weight:700;color:#38bdf8;">✅ ${name}</div><div style="color:#facc15;">Редкость: ${rar}</div><div>Рекорд: ${rec.maxKg} кг (x${rec.count})</div>`
+        : `<div style="color:#64748b;">❓ ??? (${rar})</div><div style="font-size:10px;color:#475569;">Стихия: ${biome}</div>`;
+      grid.appendChild(card);
+    });
+    document.getElementById('bestiary-count').textContent = Object.keys(caughtBestiary).length;
+  }
+  document.querySelectorAll('[data-bfilter]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-bfilter]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderBestiary(btn.dataset.bfilter);
+    };
+  });
+  document.getElementById('open-bestiary-btn').onclick = () => {
+    document.exitPointerLock(); renderBestiary('all');
+    document.getElementById('bestiary-modal').style.display = 'flex';
+  };
+  document.getElementById('close-bestiary-btn').onclick = () => {
+    document.getElementById('bestiary-modal').style.display = 'none';
+    renderer.domElement.requestPointerLock();
+  };
+
+  function applySavedCharacterData(saved) {
+    if (!saved) return;
+    if (saved.name) document.getElementById('ed-name').value = saved.name;
+    if (saved.customRaceName) document.getElementById('ed-racename').value = saved.customRaceName;
+    if (saved.maxHp) document.getElementById('ed-hp').value = saved.maxHp;
+    if (saved.speed) document.getElementById('ed-spd').value = saved.speed;
+    if (saved.jump) document.getElementById('ed-jmp').value = saved.jump;
+    if (saved.scale) document.getElementById('ed-scl').value = saved.scale;
+    const app = saved.appearance || {};
+    if (app.gender) document.getElementById('ed-gender').value = app.gender;
+    if (app.skin) document.getElementById('ed-skin').value = app.skin;
+    if (app.hair) document.getElementById('ed-hair').value = app.hair;
+    if (app.hairCol) document.getElementById('ed-haircol').value = app.hairCol;
+    if (app.eyeStyle) document.getElementById('ed-eyes').value = app.eyeStyle;
+    if (app.shirt) document.getElementById('ed-shirt').value = app.shirt;
+    if (app.pants) document.getElementById('ed-pants').value = app.pants;
+    if (Array.isArray(app.accSlots)) {
+      for (let i = 0; i < 3; i++) if (app.accSlots.at(i)) accSlotsData.splice(i, 1, app.accSlots.at(i));
+    }
+    ['tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => {
+      if (app[k] !== undefined) document.getElementById(`ed-${k}`).value = app[k];
+    });
+  }
+  try {
+    const rawChar = localStorage.getItem('cubes2_character');
+    if (rawChar) applySavedCharacterData(JSON.parse(rawChar));
+  } catch {}
+  refreshPreviewModel();
   let ws = null;
   let lastProfilePayload = null;
   let seatedPos = null;
+  let fishingState = null;
 
+  function startFishingMinigame(gear, catchData) {
+    const f = catchData.fish;
+    const m = catchData.mutation;
+    const mechs = f.mech || [];
+    const baseCtrl = gear.control || 0.28;
+    fishingState = {
+      catchData,
+      gear,
+      mechs,
+      cursor: 0.35,
+      vel: 0,
+      zonePos: 0.25,
+      zoneWidth: baseCtrl,
+      zoneTarget: 0.5,
+      progress: 0.28,
+      biteTimer: 2.2,
+      heatTimer: 0
+    };
+    document.getElementById('fishing-ui').style.display = 'block';
+    const pref = m.name ? `${m.name} ` : '';
+    document.getElementById('fish-title').textContent = `🎣 Клюёт: ${pref}${f.name} (${catchData.weight} кг)!`;
+    document.getElementById('fish-mods').textContent = mechs.length ? `Эффекты: ${mechs.join(', ')}` : 'Удерживай жёлтый бегунок в зелёной зоне!';
+  }
+
+  function stopFishingMinigame(success) {
+    if (!fishingState) return;
+    const st = fishingState;
+    fishingState = null;
+    document.getElementById('fishing-ui').style.display = 'none';
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
+    }
+    if (!success) {
+      showToast('💨 Рыба сорвалась с крючка!');
+    } else {
+      const f = st.catchData.fish;
+      if ((f.mech || []).includes('knockup_on_catch')) {
+        playerVel.y = 18.0;
+        onGround = false;
+        showToast('🎈 Гравитационная фугу подбросила вас в небо!');
+      }
+      if ((f.mech || []).includes('damage_on_catch')) {
+        playerStats.hp = Math.max(1, playerStats.hp - 5);
+        document.getElementById('hp-bar').style.width = `${(playerStats.hp / playerStats.maxHp) * 100}%`;
+        document.getElementById('hp-text').textContent = `HP: ${playerStats.hp} / ${playerStats.maxHp}`;
+        showToast('🌵 Тигровый ерш уколол (-5 HP)!');
+      }
+    }
+  }
+
+  function updateFishingMinigame(dt, now) {
+    if (!fishingState) return;
+    const st = fishingState;
+    const holding = !!keys.MouseLeft;
+    st.vel += (holding ? 1.85 : -1.75) * dt;
+    st.vel *= 0.92;
+    st.cursor = Math.max(0.02, Math.min(0.95, st.cursor + st.vel * dt));
+
+    if (Math.abs(st.zonePos - st.zoneTarget) < 0.05) {
+      st.zoneTarget = Math.random() * (0.95 - st.zoneWidth);
+    }
+    const moveSpd = st.mechs.includes('minus_true_progress') ? 0.55 : 0.34;
+    st.zonePos += Math.sign(st.zoneTarget - st.zonePos) * moveSpd * dt;
+
+    if (st.mechs.includes('bite_control_loss')) {
+      st.biteTimer -= dt;
+      if (st.biteTimer <= 0) {
+        st.biteTimer = 2.6;
+        st.zoneWidth = Math.max(0.12, (st.gear.control || 0.28) * 0.6);
+        st.progress = Math.max(0, st.progress - 0.08);
+        showToast('🦷 УКУС! Зона контроля сжата!');
+      }
+    }
+
+    const inside = st.cursor >= st.zonePos && st.cursor <= (st.zonePos + st.zoneWidth);
+    let gain = 0.24 * (st.gear.prog || 1.0);
+    if (st.mechs.includes('locked_minus_progress')) gain = 0.16;
+    let loss = st.mechs.includes('minus_true_progress') ? 0.26 : (st.mechs.includes('minus_progress') ? 0.21 : 0.14);
+
+    if (inside) {
+      st.progress = Math.min(1.0, st.progress + gain * dt);
+    } else {
+      st.progress = Math.max(0.0, st.progress - loss * dt);
+    }
+
+    document.getElementById('fish-zone').style.left = `${st.zonePos * 100}%`;
+    document.getElementById('fish-zone').style.width = `${st.zoneWidth * 100}%`;
+    document.getElementById('fish-cursor').style.left = `${st.cursor * 100}%`;
+    document.getElementById('fish-prog-bar').style.width = `${st.progress * 100}%`;
+
+    if (st.progress >= 1.0) stopFishingMinigame(true);
+    else if (st.progress <= 0.0) stopFishingMinigame(false);
+  }
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws`);
-    ws.onopen = () => {
-      if (lastProfilePayload) ws.send(JSON.stringify(lastProfilePayload));
-    };
-    ws.onclose = () => {
-      setTimeout(connectWS, 1500);
-    };
+    ws.onopen = () => { if (lastProfilePayload) ws.send(JSON.stringify(lastProfilePayload)); };
+    ws.onclose = () => { setTimeout(connectWS, 1500); };
     ws.onmessage = ev => {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') return;
-      if (msg.type === 'toast') {
+      if (msg.type === 'toast' || (msg.type === 'toast_to' && msg.to === selfId)) {
         showToast(msg.text);
+        return;
+      }
+      if (msg.type === 'fish_bite' && msg.to === selfId) {
+        startFishingMinigame(msg.gear, msg.catch);
+        return;
+      }
+      if (msg.type === 'fish_caught') {
+        const c = msg.catch;
+        const fid = c.fish.id;
+        const prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
+        caughtBestiary[fid] = { count: prev.count + 1, maxKg: Math.max(prev.maxKg, c.weight) };
+        saveBestiary();
+        showToast(`🏆 Поймано: ${c.fish.name} (${c.weight} кг)!`);
         return;
       }
       if (msg.type === 'init' || msg.type === 'world_full') {
@@ -283,8 +449,7 @@ function initGame() {
         blockMeshes.clear();
         lastChunkKey = '';
         Object.entries(msg.mods || {}).forEach(entry => {
-          const k = entry.at(0);
-          const v = entry.at(1);
+          const k = entry.at(0), v = entry.at(1);
           worldMods.set(k, v);
           const p = k.split(',').map(Number);
           syncBlockMesh(p.at(0), p.at(1), p.at(2));
@@ -304,164 +469,146 @@ function initGame() {
         syncBlockMesh(msg.x, msg.y, msg.z);
         revealNeighbors(msg.x, msg.y, msg.z);
         if (seatedPos && seatedPos.x === msg.x && seatedPos.y === msg.y && seatedPos.z === msg.z) {
-          seatedPos = null;
-          lastDriveSend = '';
-          showToast('Руль разрушен!');
+          seatedPos = null; lastDriveSend = ''; showToast('Руль разрушен!');
         }
-      }
-      if (msg.type === 'veh_sync') {
+      } else if (msg.type === 'veh_sync') {
         let carried = false;
-        (msg.keys || new Array()).forEach(k => {
+        (msg.keys || []).forEach(k => {
           const m = blockMeshes.get(k);
-          const p = k.split(',').map(Number);
-          const bx = p.at(0);
-          const by = p.at(1);
-          const bz = p.at(2);
+          const p = k.split(',').map(Number), bx = p.at(0), by = p.at(1), bz = p.at(2);
           if (m) m.position.set(bx + msg.ox, by + msg.oy, bz + msg.oz);
           if (!carried && !seatedPos && Math.abs(playerPos.x - bx) < 0.8 && Math.abs(playerPos.z - bz) < 0.8 && Math.abs(playerPos.y - (by + 0.5)) < 0.7) {
-            carried = true;
-            playerPos.y = by + 0.52 + msg.oy;
-            playerVel.y = 0;
-            onGround = true;
+            carried = true; playerPos.y = by + 0.52 + msg.oy; playerVel.y = 0; onGround = true;
           }
         });
-        if (seatedPos && msg.driver === selfId) {
-          playerPos.set(seatedPos.x + msg.ox, seatedPos.y + 0.78 + msg.oy, seatedPos.z + msg.oz);
-        }
+        if (seatedPos && msg.driver === selfId) playerPos.set(seatedPos.x + msg.ox, seatedPos.y + 0.78 + msg.oy, seatedPos.z + msg.oz);
       } else if (msg.type === 'veh_step') {
         let carried = false;
-        (msg.old || new Array()).forEach(k => {
-          const p = k.split(',').map(Number);
-          const bx = p.at(0);
-          const by = p.at(1);
-          const bz = p.at(2);
+        (msg.old || []).forEach(k => {
+          const p = k.split(',').map(Number), bx = p.at(0), by = p.at(1), bz = p.at(2);
           if (!carried && !seatedPos && Math.abs(playerPos.x - bx) < 0.8 && Math.abs(playerPos.z - bz) < 0.8 && Math.abs(playerPos.y - (by + 0.5)) < 0.75) {
-            carried = true;
-            playerPos.x += msg.dx;
-            playerPos.y = by + 0.52 + msg.dy;
-            playerPos.z += msg.dz;
-            playerVel.y = 0;
-            onGround = true;
+            carried = true; playerPos.x += msg.dx; playerPos.y = by + 0.52 + msg.dy; playerPos.z += msg.dz; playerVel.y = 0; onGround = true;
           }
-          worldMods.set(k, null);
-          syncBlockMesh(bx, by, bz);
-          revealNeighbors(bx, by, bz);
+          worldMods.set(k, null); syncBlockMesh(bx, by, bz); revealNeighbors(bx, by, bz);
         });
         Object.entries(msg.new_blocks || {}).forEach(entry => {
-          const k = entry.at(0);
-          const v = entry.at(1);
-          worldMods.set(k, v);
-          const p = k.split(',').map(Number);
-          syncBlockMesh(p.at(0), p.at(1), p.at(2));
+          const k = entry.at(0), v = entry.at(1); worldMods.set(k, v); const p = k.split(',').map(Number); syncBlockMesh(p.at(0), p.at(1), p.at(2));
         });
         if (seatedPos && msg.driver === selfId && msg.seat) {
           seatedPos = { x: msg.seat.at(0), y: msg.seat.at(1), z: msg.seat.at(2), type: seatedPos.type };
           playerPos.set(seatedPos.x, seatedPos.y + 0.78, seatedPos.z);
         }
       } else if (msg.type === 'bearings') {
-        (msg.list || new Array()).forEach(b => {
-          (b.keys || new Array()).forEach(k => {
-            const m = blockMeshes.get(k);
-            if (!m) return;
-            const p = k.split(',').map(Number);
-            const bx = p.at(0);
-            const by = p.at(1);
-            const bz = p.at(2);
-            const rx = bx - b.cx;
-            const rz = bz - b.cz;
+        (msg.list || []).forEach(b => {
+          (b.keys || []).forEach(k => {
+            const m = blockMeshes.get(k); if (!m) return;
+            const p = k.split(',').map(Number), bx = p.at(0), by = p.at(1), bz = p.at(2);
+            const rx = bx - b.cx, rz = bz - b.cz;
             const nx = b.cx + rx * Math.cos(b.ang) - rz * Math.sin(b.ang);
             const nz = b.cz + rx * Math.sin(b.ang) + rz * Math.cos(b.ang);
-            m.position.set(nx, by, nz);
-            m.rotation.y = -b.ang;
-            m.userData.isRotating = true;
+            m.position.set(nx, by, nz); m.rotation.y = -b.ang; m.userData.isRotating = true;
             if (b.active && Math.hypot(playerPos.x - nx, playerPos.z - nz) < 0.75 && Math.abs(playerPos.y - (by + 0.5)) < 0.6) {
-              const prx = playerPos.x - b.cx;
-              const prz = playerPos.z - b.cz;
-              const da = 1.6 * 0.05;
+              const prx = playerPos.x - b.cx, prz = playerPos.z - b.cz, da = 1.6 * 0.05;
               playerPos.x = b.cx + prx * Math.cos(da) - prz * Math.sin(da);
               playerPos.z = b.cz + prx * Math.sin(da) + prz * Math.cos(da);
               yaw -= da;
             }
           });
         });
-      }
-        if (msg.type === 'mobs') {
+      } else if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
-          const id = entry.at(0);
-          const md = entry.at(1);
-          seen.add(id);
+          const id = entry.at(0), md = entry.at(1); seen.add(id);
           let mm = mobsMap.get(id);
           if (!mm) {
             mm = new THREE.Group();
             if (md.type === 'blaze2') {
               mm.add(new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.2, 0.65), new THREE.MeshBasicMaterial({ color: 0xffd600 })));
               const crown = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.25, 0.76), new THREE.MeshLambertMaterial({ color: 0x334155 }));
-              crown.position.y = 0.68;
-              mm.add(crown);
+              crown.position.y = 0.68; mm.add(crown);
               for (let i = 0; i < 4; i++) {
                 const shield = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 0.14), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
                 const a = (i / 4) * Math.PI * 2;
                 shield.position.set(Math.cos(a) * 1.15, -0.05, Math.sin(a) * 1.15);
-                shield.rotation.y = -a + Math.PI / 2;
-                shield.rotation.x = 0.18;
-                mm.add(shield);
+                shield.rotation.y = -a + Math.PI / 2; shield.rotation.x = 0.18; mm.add(shield);
               }
             } else if (md.type === 'blaze') {
               mm.add(new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.0, 0.55), new THREE.MeshBasicMaterial({ color: 0xffeb3b })));
               for (let i = 0; i < 6; i++) {
                 const rod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), new THREE.MeshBasicMaterial({ color: 0xff5722 }));
-                const a = (i / 6) * Math.PI * 2;
-                rod.position.set(Math.cos(a) * 0.7, (i % 2) * 0.22 - 0.1, Math.sin(a) * 0.7);
-                mm.add(rod);
+                const a = (i / 6) * Math.PI * 2; rod.position.set(Math.cos(a) * 0.7, (i % 2) * 0.22 - 0.1, Math.sin(a) * 0.7); mm.add(rod);
               }
             } else {
-              const fur = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
-              const darkFur = new THREE.MeshLambertMaterial({ color: 0x475569 });
-              const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.92), fur);
-              body.position.y = 0.08;
-              const mane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.4), darkFur);
-              mane.position.set(0, 0.12, -0.25);
-              const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.4), fur);
-              head.position.set(0, 0.34, -0.56);
-              const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.24), darkFur);
-              snout.position.set(0, 0.26, -0.82);
-              const earL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.08), darkFur);
-              earL.position.set(-0.13, 0.59, -0.5);
-              const earR = earL.clone();
-              earR.position.x = 0.13;
-              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.52), darkFur);
-              tail.position.set(0, 0.18, 0.62);
-              tail.rotation.x = -0.35;
+              const fur = new THREE.MeshLambertMaterial({ color: 0x94a3b8 }), darkFur = new THREE.MeshLambertMaterial({ color: 0x475569 });
+              const body = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.92), fur); body.position.y = 0.08;
+              const mane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.4), darkFur); mane.position.set(0, 0.12, -0.25);
+              const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.4), fur); head.position.set(0, 0.34, -0.56);
+              const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.24), darkFur); snout.position.set(0, 0.26, -0.82);
+              const earL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.08), darkFur); earL.position.set(-0.13, 0.59, -0.5);
+              const earR = earL.clone(); earR.position.x = 0.13;
+              const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.52), darkFur); tail.position.set(0, 0.18, 0.62); tail.rotation.x = -0.35;
               const legGeo = new THREE.BoxGeometry(0.14, 0.36, 0.14);
               const lFL = new THREE.Mesh(legGeo, darkFur); lFL.position.set(-0.15, -0.32, -0.3);
               const lFR = new THREE.Mesh(legGeo, darkFur); lFR.position.set(0.15, -0.32, -0.3);
               const lBL = new THREE.Mesh(legGeo, darkFur); lBL.position.set(-0.15, -0.32, 0.3);
               const lBR = new THREE.Mesh(legGeo, darkFur); lBR.position.set(0.15, -0.32, 0.3);
               const eyeM = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-              const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.04), eyeM);
-              eyeL.position.set(-0.11, 0.38, -0.77);
-              const eyeR = eyeL.clone();
-              eyeR.position.x = 0.11;
+              const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.04), eyeM); eyeL.position.set(-0.11, 0.38, -0.77);
+              const eyeR = eyeL.clone(); eyeR.position.x = 0.11;
               mm.add(body, mane, head, snout, earL, earR, tail, lFL, lFR, lBL, lBR, eyeL, eyeR);
             }
-            scene.add(mm);
-            mobsMap.set(id, mm);
+            scene.add(mm); mobsMap.set(id, mm);
           }
           mm.position.set(md.x, md.y, md.z);
           if (md.type === 'blaze' || md.type === 'blaze2') mm.rotation.y += 0.1;
           else if (typeof md.yaw === 'number') mm.rotation.y = md.yaw;
         });
+        mobsMap.forEach((m, id) => { if (!seen.has(id)) { scene.remove(m); mobsMap.delete(id); } });
 
-        mobsMap.forEach((m, id) => {
-          if (!seen.has(id)) {
+        // Поплавки и живые 3D-рыбы (включая ездового Пустотного Кита)
+        const seenBob = new Set();
+        Object.entries(msg.bobbers || {}).forEach(entry => {
+          const id = entry.at(0), bd = entry.at(1); seenBob.add(id);
+          let bm = bobberMeshes.get(id);
+          if (!bm) {
+            bm = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            scene.add(bm); bobberMeshes.set(id, bm);
+          }
+          bm.position.set(bd.x, bd.y, bd.z);
+        });
+        bobberMeshes.forEach((m, id) => { if (!seenBob.has(id)) { scene.remove(m); bobberMeshes.delete(id); } });
+
+        const seenFish = new Set();
+        Object.entries(msg.wild_fish || {}).forEach(entry => {
+          const id = entry.at(0), fd = entry.at(1); seenFish.add(id);
+          let fm = wildFishMeshes.get(id);
+          if (!fm) {
+            const isWhale = fd.kind === 'void_whale';
+            const col = isWhale ? 0xc084fc : (fd.kind === 'ocean_fish' ? 0x38bdf8 : (fd.kind === 'void_fish' ? 0xa855f7 : 0xfacc15));
+            const geo = isWhale ? new THREE.BoxGeometry(2.0, 2.5, 6.0) : new THREE.BoxGeometry(0.35, 0.35, 0.8);
+            fm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col }));
+            fm.userData.isWhale = isWhale;
+            scene.add(fm);
+            wildFishMeshes.set(id, fm);
+          }
+          fm.position.set(fd.x, fd.y, fd.z);
+          fm.rotation.y = fd.yaw || 0;
+          if (fm.userData.isWhale && Math.hypot(playerPos.x - fd.x, playerPos.z - fd.z) < 3.2 && Math.abs(playerPos.y - (fd.y + 1.4)) < 1.2) {
+            playerPos.x += -Math.sin(fd.yaw || 0) * 1.8 * 0.05;
+            playerPos.z += -Math.cos(fd.yaw || 0) * 1.8 * 0.05;
+            playerPos.y = fd.y + 1.3;
+            onGround = true;
+          }
+        });
+        wildFishMeshes.forEach((m, id) => {
+          if (!seenFish.has(id)) {
             scene.remove(m);
-            mobsMap.delete(id);
+            wildFishMeshes.delete(id);
           }
         });
         fireballsArr.forEach(f => scene.remove(f));
         fireballsArr.length = 0;
-        (msg.fireballs || new Array()).forEach(fb => {
+        (msg.fireballs || []).forEach(fb => {
           const fm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff9800 }));
           fm.position.set(fb.x, fb.y, fb.z);
           scene.add(fm);
@@ -497,18 +644,10 @@ function initGame() {
   }
   connectWS();
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
-
   const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
   const playerPos = new THREE.Vector3(0, 18, 0);
   const playerVel = new THREE.Vector3(0, 0, 0);
-  let yaw = 0;
-  let pitch = 0;
-  let onGround = false;
-  let isFlying = false;
-  let lastSpaceTap = 0;
-  let selectedSlot = 0;
-  let dirIdx = 0;
-  let lavaTimer = 0;
+  let yaw = 0, pitch = 0, onGround = false, isFlying = false, lastSpaceTap = 0, selectedSlot = 0, dirIdx = 0, lavaTimer = 0;
   const keys = {};
 
   function showToast(txt) {
@@ -526,13 +665,14 @@ function initGame() {
       const d = document.createElement('div');
       d.className = 'slot' + (i === selectedSlot ? ' active' : '');
       d.innerHTML = `<span class="slot-num">${i + 1}</span><div class="slot-icon" style="background:${it.hex}"></div>${it.name}`;
-      d.onclick = () => {
-        selectedSlot = i;
-        renderHotbar();
-      };
+      d.onclick = () => { selectedSlot = i; renderHotbar(); };
       hotbarEl.appendChild(d);
     });
-    handSword.visible = !!(hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id === 'sword');
+    const cur = hotbar.at(selectedSlot);
+    const id = cur ? cur.id : '';
+    handSword.visible = (id === 'sword' || id === 'swordfish');
+    handRod.visible = (id === 'wooden_rod' || id === 'iron_rod' || id === 'steel_rod' || id === 'void_weaver_rod');
+    handHarpoon.visible = (id === 'wooden_spear' || id === 'stone_spear' || id === 'iron_spear' || id === 'steel_spear' || id === 'steel_harpoon' || id === 'halibut_harpoon');
   }
   renderHotbar();
 
@@ -542,6 +682,10 @@ function initGame() {
     card.className = 'inv-item';
     card.innerHTML = `<div class="slot-icon" style="background:${item.hex};width:30px;height:30px;"></div><span>${item.name}</span>`;
     card.onclick = () => {
+      if (item.id === 'halibut_harpoon' && !isAuvPlayer()) {
+        showToast('🔒 Халибут гарпун доступен только для Аува!');
+        return;
+      }
       hotbar.splice(selectedSlot, 1, item);
       renderHotbar();
       showToast(`Слот #${selectedSlot + 1}: ${item.name}`);
@@ -551,20 +695,15 @@ function initGame() {
 
   function isSolid(x, y, z) {
     const b = getBlockAt(Math.round(x), Math.round(y), Math.round(z));
-    return b && b.type !== 'water' && b.type !== 'lava';
+    return b && b.type !== 'water' && b.type !== 'saltwater' && b.type !== 'lava';
   }
 
   function boxCollides(px, py, pz) {
-    const s = playerStats.scale;
-    const r = 0.32 * s;
-    const h = 1.85 * s;
-    for (let bx = Math.floor(px - r + 0.5); bx <= Math.floor(px + r + 0.5); bx++) {
-      for (let by = Math.floor(py + 0.05 + 0.5); by <= Math.floor(py + h + 0.5); by++) {
-        for (let bz = Math.floor(pz - r + 0.5); bz <= Math.floor(pz + r + 0.5); bz++) {
+    const s = playerStats.scale, r = 0.32 * s, h = 1.85 * s;
+    for (let bx = Math.floor(px - r + 0.5); bx <= Math.floor(px + r + 0.5); bx++)
+      for (let by = Math.floor(py + 0.05 + 0.5); by <= Math.floor(py + h + 0.5); by++)
+        for (let bz = Math.floor(pz - r + 0.5); bz <= Math.floor(pz + r + 0.5); bz++)
           if (isSolid(bx, by, bz)) return true;
-        }
-      }
-    }
     return false;
   }
 
@@ -580,10 +719,8 @@ function initGame() {
       const fwdIn = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
       const sideIn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
       const upDown = (keys.Space ? 1 : 0) - ((keys.KeyC || keys.ShiftLeft || keys.ShiftRight) ? 1 : 0);
-      const fx = -Math.sin(yaw);
-      const fz = -Math.cos(yaw);
-      let dirX = 0;
-      let dirZ = 0;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      let dirX = 0, dirZ = 0;
       if (Math.abs(fx) > Math.abs(fz)) dirX = Math.sign(fx);
       else dirZ = Math.sign(fz);
       const isTurnSeat = (seatedPos.type === 'seat2');
@@ -618,16 +755,13 @@ function initGame() {
       playerPos.y += vel.y * dt;
       if (boxCollides(playerPos.x, playerPos.y, playerPos.z)) {
         playerPos.y -= vel.y * dt;
-        if (vel.y < 0) {
-          isFlying = false;
-          onGround = true;
-        }
+        if (vel.y < 0) { isFlying = false; onGround = true; }
       }
       return;
     }
 
     const bodyBlock = getBlockAt(Math.round(playerPos.x), Math.round(playerPos.y + 0.5), Math.round(playerPos.z));
-    const inWater = bodyBlock && bodyBlock.type === 'water';
+    const inWater = bodyBlock && (bodyBlock.type === 'water' || bodyBlock.type === 'saltwater');
     const inLava = bodyBlock && bodyBlock.type === 'lava';
     if (inLava && (lavaTimer += dt) >= 0.7) {
       lavaTimer = 0;
@@ -642,8 +776,10 @@ function initGame() {
       document.getElementById('hp-text').textContent = `HP: ${playerStats.hp} / ${playerStats.maxHp}`;
     }
 
+    const curItem = hotbar.at(selectedSlot);
+    const isGliding = !onGround && playerVel.y < -1.5 && curItem && curItem.id === 'manta_ray';
     const isSprinting = (keys.ShiftLeft || keys.ShiftRight) && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD);
-    let spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0) * (inWater ? 0.55 : 1.0);
+    let spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0) * (inWater ? 0.55 : 1.0) * (isGliding ? 1.45 : 1.0);
     const under = getBlockAt(Math.round(playerPos.x), Math.round(playerPos.y - 0.55), Math.round(playerPos.z));
     if (under && under.type === 'boost') spd *= 2.2;
 
@@ -663,14 +799,11 @@ function initGame() {
 
     playerVel.x = move.x;
     playerVel.z = move.z;
-    if (inWater) {
-      playerVel.y = keys.Space ? 5.2 : -2.2;
-    } else {
+    if (inWater) playerVel.y = keys.Space ? 5.2 : -2.2;
+    else if (isGliding) playerVel.y = -2.2;
+    else {
       playerVel.y -= 22.0 * dt;
-      if (keys.Space && onGround) {
-        playerVel.y = 8.4 * playerStats.jump;
-        onGround = false;
-      }
+      if (keys.Space && onGround) { playerVel.y = 8.4 * playerStats.jump; onGround = false; }
     }
 
     playerPos.x += playerVel.x * dt;
@@ -684,19 +817,14 @@ function initGame() {
         onGround = true;
         playerVel.y = (under && under.type === 'bounce') ? 17.5 * playerStats.jump : 0;
         if (playerVel.y > 0) onGround = false;
-      } else {
-        playerVel.y = 0;
-      }
-    } else {
-      onGround = false;
-    }
+      } else playerVel.y = 0;
+    } else onGround = false;
   }
 
   const raycaster = new THREE.Raycaster();
   raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
-
   function getAimHit() {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
     return raycaster.intersectObjects(Array.from(blockMeshes.values()), false).at(0) || null;
@@ -724,7 +852,7 @@ function initGame() {
     };
   });
 
-  function loadAccSlotUI(idx) {
+   function loadAccSlotUI(idx) {
     activeAccSlot = idx;
     document.querySelectorAll('[data-accslot]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.accslot, 10) === idx));
     const s = accSlotsData.at(idx);
@@ -733,7 +861,6 @@ function initGame() {
     document.getElementById('ed-accmod').value = s.mod;
     document.getElementById('ed-modcol').value = s.modCol;
   }
-
   document.querySelectorAll('[data-accslot]').forEach(btn => {
     btn.onclick = () => loadAccSlotUI(parseInt(btn.dataset.accslot, 10));
   });
@@ -751,9 +878,7 @@ function initGame() {
   document.querySelectorAll('[data-body]').forEach(btn => {
     btn.onclick = () => {
       const b = BODY_PRESETS[btn.dataset.body];
-      ['tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => {
-        document.getElementById(`ed-${k}`).value = b[k];
-      });
+      ['tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => document.getElementById(`ed-${k}`).value = b[k]);
       updateEditorLabels();
       refreshPreviewModel();
     };
@@ -764,40 +889,58 @@ function initGame() {
       document.getElementById(`lbl-${k}`).textContent = document.getElementById(`ed-${k}`).value;
     });
   }
-
   ['ed-skin','ed-haircol','ed-shirt','ed-pants','ed-hp','ed-spd','ed-jmp','ed-scl','ed-tw','ed-th','ed-td','ed-aw','ed-ah','ed-ad','ed-lw','ed-lh','ed-ld','ed-hw','ed-hd','ed-chest'].forEach(id => {
-    document.getElementById(id).oninput = () => {
-      updateEditorLabels();
-      refreshPreviewModel();
-    };
+    document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
   });
-  ['ed-hair','ed-eyes'].forEach(id => {
-    document.getElementById(id).onchange = refreshPreviewModel;
-  });
+  ['ed-hair','ed-eyes'].forEach(id => { document.getElementById(id).onchange = refreshPreviewModel; });
 
   function isAnyModalOpen() {
     return document.getElementById('editor-modal').style.display !== 'none' ||
            document.getElementById('settings-modal').style.display !== 'none' ||
-           document.getElementById('inv-modal').style.display !== 'none';
+           document.getElementById('inv-modal').style.display !== 'none' ||
+           document.getElementById('bestiary-modal').style.display !== 'none';
   }
 
   document.getElementById('apply-profile-btn').onclick = () => {
     const scl = Math.max(0.4, Math.min(100, parseFloat(document.getElementById('ed-scl').value) || 1.0));
     playerStats.hasWings = accSlotsData.some(s => s.type === 'wings');
     lastProfilePayload = {
-      type: 'set_profile',
-      name: document.getElementById('ed-name').value,
-      race: chosenRace,
-      customRaceName: document.getElementById('ed-racename').value,
-      maxHp: parseInt(document.getElementById('ed-hp').value, 10),
-      speed: parseFloat(document.getElementById('ed-spd').value),
-      jump: parseFloat(document.getElementById('ed-jmp').value),
-      scale: scl,
-      appearance: getCurrentAppearance()
+      type: 'set_profile', name: document.getElementById('ed-name').value, race: chosenRace, customRaceName: document.getElementById('ed-racename').value,
+      maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value),
+      jump: parseFloat(document.getElementById('ed-jmp').value), scale: scl, appearance: getCurrentAppearance()
     };
+    localStorage.setItem('cubes2_character', JSON.stringify(lastProfilePayload));
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(lastProfilePayload));
     document.getElementById('editor-modal').style.display = 'none';
     renderer.domElement.requestPointerLock();
+  };
+
+  document.getElementById('btn-save-char').onclick = () => {
+    const data = {
+      name: document.getElementById('ed-name').value, customRaceName: document.getElementById('ed-racename').value,
+      maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value),
+      jump: parseFloat(document.getElementById('ed-jmp').value), scale: parseFloat(document.getElementById('ed-scl').value),
+      appearance: getCurrentAppearance()
+    };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `${data.name || 'character'}.json`;
+    a.click();
+  };
+
+  document.getElementById('inp-load-char').onchange = e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        applySavedCharacterData(JSON.parse(r.result));
+        updateEditorLabels();
+        refreshPreviewModel();
+        showToast('✅ Персонаж загружен!');
+      } catch {}
+    };
+    r.readAsText(f);
   };
 
   function openInventory() {
@@ -806,24 +949,10 @@ function initGame() {
     document.getElementById('inv-modal').style.display = 'flex';
   }
   document.getElementById('open-inv-btn').onclick = openInventory;
-  document.getElementById('close-inv-btn').onclick = () => {
-    document.getElementById('inv-modal').style.display = 'none';
-    renderer.domElement.requestPointerLock();
-  };
-  document.getElementById('open-editor-btn').onclick = () => {
-    document.exitPointerLock();
-    document.getElementById('editor-modal').style.display = 'flex';
-    prevRenderer.setSize(prevBox.clientWidth || 300, 155);
-    refreshPreviewModel();
-  };
-  document.getElementById('open-settings-btn').onclick = () => {
-    document.exitPointerLock();
-    document.getElementById('settings-modal').style.display = 'flex';
-  };
-  document.getElementById('close-settings-btn').onclick = () => {
-    document.getElementById('settings-modal').style.display = 'none';
-    renderer.domElement.requestPointerLock();
-  };
+  document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+  document.getElementById('open-editor-btn').onclick = () => { document.exitPointerLock(); document.getElementById('editor-modal').style.display = 'flex'; prevRenderer.setSize(prevBox.clientWidth || 300, 155); refreshPreviewModel(); };
+  document.getElementById('open-settings-btn').onclick = () => { document.exitPointerLock(); document.getElementById('settings-modal').style.display = 'flex'; };
+  document.getElementById('close-settings-btn').onclick = () => { document.getElementById('settings-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
 
   document.getElementById('set-dist').oninput = e => {
     renderDistance = parseInt(e.target.value, 10);
@@ -881,49 +1010,62 @@ function initGame() {
     }
   });
   window.addEventListener('contextmenu', e => e.preventDefault());
-
   window.addEventListener('mousedown', e => {
+    if (e.button === 0) keys.MouseLeft = true;
     if (document.pointerLockElement !== renderer.domElement) return;
+    if (fishingState) return;
     const item = hotbar.at(selectedSlot);
-    if (e.button === 0 && item.id === 'sword') {
+    const id = item ? item.id : '';
+
+    if (e.button === 0 && (id === 'sword' || SPEAR_DAMAGE[id])) {
       swordSwing = 1.0;
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
-      const atk = playerPos.clone().addScaledVector(dir, 2.0 * playerStats.scale);
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: atk.x, y: atk.y, z: atk.z, damage: 25 }));
+      const atk = playerPos.clone().addScaledVector(dir, 2.4 * playerStats.scale);
+      const dmg = SPEAR_DAMAGE[id] || 25;
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: atk.x, y: atk.y, z: atk.z, damage: dmg }));
+      if (id === 'halibut_harpoon' && isAuvPlayer()) showToast('👻 Фантомный залп Халибут Гарпуна!');
       return;
     }
+
+    if (e.button === 2 && ROD_TYPES.has(id)) {
+      if (id === 'halibut_harpoon' && !isAuvPlayer()) {
+        showToast('🔒 Халибут гарпун доступен только для Аува!');
+        return;
+      }
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
+      showToast(`🎣 Заброс: ${item.name}`);
+      return;
+    }
+
     const hit = getAimHit();
     if (!hit) return;
     const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
     if (e.button === 0 && ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'break_block', x: gp.x, y: gp.y, z: gp.z }));
-    } else if (e.button === 2 && item.id !== 'sword') {
+    } else if (e.button === 2 && !GEAR_TYPES.has(id) && id !== 'sword' && id !== 'swordfish' && id !== 'manta_ray') {
       if (hit.object.userData.isRotating) {
         showToast('⏸️ Останови подшипник на [E], чтобы ставить блоки!');
         return;
       }
-      const n = hit.face.normal;
-      const tx = gp.x + Math.round(n.x);
-      const ty = gp.y + Math.round(n.y);
-      const tz = gp.z + Math.round(n.z);
-      if (item.id === 'egg_blaze' || item.id === 'egg_blaze2' || item.id === 'egg_wolf') {
-        const mType = item.id === 'egg_blaze2' ? 'blaze2' : (item.id === 'egg_blaze' ? 'blaze' : 'wolf');
+      const n = hit.face.normal, tx = gp.x + Math.round(n.x), ty = gp.y + Math.round(n.y), tz = gp.z + Math.round(n.z);
+      if (id === 'egg_blaze' || id === 'egg_blaze2' || id === 'egg_wolf') {
+        const mType = id === 'egg_blaze2' ? 'blaze2' : (id === 'egg_blaze' ? 'blaze' : 'wolf');
         if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'spawn_mob', mob: mType, x: tx, y: ty, z: tz }));
         return;
       }
       if (getBlockAt(tx, ty, tz) !== null) return;
       const curDir = DIR_ORDER.at(dirIdx);
-      worldMods.set(`${tx},${ty},${tz}`, { type: item.id, dir: curDir });
+      worldMods.set(`${tx},${ty},${tz}`, { type: id, dir: curDir });
       const inside = boxCollides(playerPos.x, playerPos.y, playerPos.z);
       worldMods.delete(`${tx},${ty},${tz}`);
-      if (inside) {
-        showToast('⚠️ Нельзя ставить блок в себя!');
-        return;
-      }
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'place_block', x: tx, y: ty, z: tz, block: item.id, dir: curDir }));
+      if (inside) { showToast('⚠️ Нельзя ставить блок в себя!'); return; }
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'place_block', x: tx, y: ty, z: tz, block: id, dir: curDir }));
     }
   });
+  window.addEventListener('mouseup', e => { if (e.button === 0) keys.MouseLeft = false; });
 
   window.addEventListener('keydown', e => {
     if (e.code === 'Enter') { toggleChat(); return; }
@@ -973,16 +1115,12 @@ function initGame() {
     }
     if (e.code.startsWith('Digit')) {
       const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
-      if (idx >= 0 && idx < hotbar.length) {
-        selectedSlot = idx;
-        renderHotbar();
-      }
+      if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); }
     }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-  let lastT = performance.now();
-  let syncT = 0;
+  let lastT = performance.now(), syncT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -995,7 +1133,9 @@ function initGame() {
     if (swordSwing > 0) {
       swordSwing = Math.max(0, swordSwing - dt * 5);
       handSword.rotation.x = 0.25 + Math.sin(swordSwing * Math.PI) * 1.1;
+      handHarpoon.position.z = -0.78 - Math.sin(swordSwing * Math.PI) * 0.45;
     }
+    updateFishingMinigame(dt, now);
     updatePhysics(dt, now);
     updateTerrainAroundPlayer();
     camera.position.set(playerPos.x, playerPos.y + 1.65 * playerStats.scale, playerPos.z);
@@ -1019,12 +1159,7 @@ function initGame() {
       }
     });
     const hit = getAimHit();
-    if (hit) {
-      highlightBox.visible = true;
-      highlightBox.position.copy(hit.object.position);
-    } else {
-      highlightBox.visible = false;
-    }
+    if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
     if ((syncT += dt) > 0.08 && ws && ws.readyState === 1) {
       syncT = 0;
       const holdingSword = !!(hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id === 'sword');
@@ -1032,7 +1167,6 @@ function initGame() {
     }
     renderer.render(scene, camera);
   }
-
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
