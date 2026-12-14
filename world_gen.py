@@ -15,6 +15,12 @@ def key_str(x, y, z):
     return f"{int(x)},{int(y)},{int(z)}"
 
 def calc_terrain_h(x, z):
+    edge_dist = max(abs(x), abs(z))
+    if edge_dist > 410:
+        t = min(1.0, (edge_dist - 410) / 55.0)
+        wave = math.sin(x * 0.04) * 2 + math.cos(z * 0.04) * 2
+        return int(-12 * t + wave * (1.0 - t * 0.5))
+
     ridge = abs(math.sin(x * 0.018) * math.cos(z * 0.018))
     hills = math.sin(x * 0.035) * 7 + math.cos(z * 0.035) * 7
     mountains = (ridge ** 2) * 38
@@ -23,12 +29,33 @@ def calc_terrain_h(x, z):
     return int(hills + mountains + canyon)
 
 def get_base_block(x, y, z):
-    if abs(x) > 500 or abs(z) > 500:
+    edge_dist = max(abs(x), abs(z))
+    if edge_dist > 500:
         return None
     h = calc_terrain_h(x, z)
-    if y > h or y < -500:
+    if y < -500:
+        return None
+
+    if edge_dist > 410:
+        if y > -2:
+            return None
+        if y > h:
+            return {"type": "saltwater", "dir": "N"}
+        if y >= h - 2:
+            return {"type": "sand", "dir": "N"}
+        return {"type": "stone", "dir": "N"}
+
+    if h <= -11 and y <= -11 and y > h:
+        return {"type": "lava", "dir": "N"}
+
+    if h <= -4 and y <= -4 and y > h:
+        return {"type": "water", "dir": "N"}
+
+    if y > h:
         return None
     if y == h:
+        if h <= -3:
+            return {"type": "sand", "dir": "N"}
         return {"type": "stone" if h > 22 else "grass", "dir": "N"}
     if y >= h - 3 and h <= 22:
         return {"type": "dirt", "dir": "N"}
