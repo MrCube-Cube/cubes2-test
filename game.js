@@ -36,7 +36,6 @@ function initGame() {
   sunDisc.position.set(160, 260, -180);
   scene.add(sunDisc);
 
-  // 3D-предметы в руке: Меч, Удочка, Гарпун/Копьё
   const handSword = new THREE.Group();
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 0.14), new THREE.MeshLambertMaterial({ color: 0x22d3ee }));
   blade.position.y = 0.42;
@@ -87,8 +86,7 @@ function initGame() {
   handHarpoon.rotation.set(-0.75, -0.15, 0.1);
   handHarpoon.visible = false;
 
-  camera.add(handSword, handRod, handSpear, handHarpoon);
-   const handFishSword = new THREE.Group();
+  const handFishSword = new THREE.Group();
   const fsBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
   const fsBelly = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.68), new THREE.MeshLambertMaterial({ color: 0xe0f2fe }));
   fsBelly.position.y = -0.12;
@@ -111,8 +109,41 @@ function initGame() {
   handManta.position.set(0.45, -0.35, -0.85);
   handManta.visible = false;
 
-  camera.add(handFishSword, handManta);
+  const handHalibut = new THREE.Group();
+  const halBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.65), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
+  const halBelly = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.6), new THREE.MeshLambertMaterial({ color: 0xe0f2fe }));
+  halBelly.position.y = -0.11;
+  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 12), new THREE.MeshLambertMaterial({ color: 0x09090b }));
+  hatBrim.position.set(0, 0.12, -0.15);
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12), new THREE.MeshLambertMaterial({ color: 0x09090b }));
+  hatTop.position.set(0, 0.2, -0.15);
+  const monocle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  monocle.position.set(-0.085, 0.04, -0.2);
+  const halBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.55), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+  halBarrel.position.set(0, -0.02, -0.52);
+  const halSpear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 4), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+  halSpear.rotation.x = -Math.PI / 2;
+  halSpear.position.set(0, -0.02, -0.9);
+  handHalibut.add(halBody, halBelly, hatBrim, hatTop, monocle, halBarrel, halSpear);
+  handHalibut.position.set(0.52, -0.4, -0.82);
+  handHalibut.visible = false;
+
+  camera.add(handSword, handRod, handSpear, handHarpoon, handFishSword, handManta, handHalibut);
   scene.add(camera);
+
+  const activeProjectiles = [];
+  function fire3DProjectile(startPos, dir, speed, colorHex, isHarpoon) {
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.3), new THREE.MeshLambertMaterial({ color: isHarpoon ? 0x1e293b : 0x78350f }));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.35, 4), new THREE.MeshBasicMaterial({ color: colorHex }));
+    tip.rotation.x = -Math.PI / 2;
+    tip.position.z = -0.78;
+    g.add(shaft, tip);
+    g.position.copy(startPos);
+    g.lookAt(startPos.clone().add(dir));
+    scene.add(g);
+    activeProjectiles.push({ mesh: g, vel: dir.clone().multiplyScalar(speed), life: 1.6 });
+  }
 
   const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc }));
@@ -184,7 +215,6 @@ function initGame() {
     applyBlockOrientation(mesh, b.dir || 'N');
   }
 
-
   function revealNeighbors(x, y, z) {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
@@ -223,14 +253,18 @@ function initGame() {
         if (Math.abs(z) > 500) continue;
         const edgeDist = Math.max(Math.abs(x), Math.abs(z));
         if (edgeDist > 410) {
-          if (!blockMeshes.has(`${x},-2,${z}`) && !worldMods.has(`${x},-2,${z}`)) syncBlockMesh(x, -2, z);
           const bh = calcTerrainH(x, z);
+          for (let wy = bh + 1; wy <= -2; wy++) {
+            if (!blockMeshes.has(`${x},${wy},${z}`) && !worldMods.has(`${x},${wy},${z}`)) syncBlockMesh(x, wy, z);
+          }
           if (!blockMeshes.has(`${x},${bh},${z}`) && !worldMods.has(`${x},${bh},${z}`)) syncBlockMesh(x, bh, z);
           continue;
         }
         const h = calcTerrainH(x, z);
         if (h <= -5) {
-          if (!blockMeshes.has(`${x},-5,${z}`) && !worldMods.has(`${x},-5,${z}`)) syncBlockMesh(x, -5, z);
+          for (let wy = h + 1; wy <= -5; wy++) {
+            if (!blockMeshes.has(`${x},${wy},${z}`) && !worldMods.has(`${x},${wy},${z}`)) syncBlockMesh(x, wy, z);
+          }
         }
         const minN = Math.min(
           calcTerrainH(x + 1, z), calcTerrainH(x - 1, z), calcTerrainH(x, z + 1), calcTerrainH(x, z - 1),
@@ -244,6 +278,7 @@ function initGame() {
       }
     }
   }
+
   function upsertRemotePlayer(p, respawned = false) {
     if (!p) return;
     if (p.id === selfId) {
@@ -378,24 +413,33 @@ function initGame() {
   }
   try { const rawChar = localStorage.getItem('cubes2_character'); if (rawChar) applySavedCharacterData(JSON.parse(rawChar)); } catch {}
   refreshPreviewModel();
+
   let ws = null;
   let lastProfilePayload = null;
   let seatedPos = null;
   let fishingState = null;
 
-  function startFishingMinigame(gear, catchData) {
+  function startFishingMinigame(gear, catchData, depth = 8) {
     const f = catchData.fish;
     const m = catchData.mutation;
     const mechs = f.mech || [];
+    const isHarpoonGame = (gear.type === 'harpoon');
     fishingState = {
-      catchData, gear, mechs, cursor: 0.35, vel: 0,
-      zonePos: 0.25, zoneWidth: gear.control || 0.28, zoneTarget: 0.5,
-      progress: 0.28, biteTimer: 2.2
+      isHarpoonGame, catchData, gear, mechs,
+      cursor: 0.35, vel: 0, zonePos: 0.25, zoneWidth: gear.control || 0.28, zoneTarget: 0.5,
+      progress: 0.28, biteTimer: 2.2,
+      hpX: 195, hpDepth: 0, maxDepth: depth, obstacles: [], spawnCd: 0.45
     };
     document.getElementById('fishing-ui').style.display = 'block';
+    document.getElementById('rod-game-wrap').style.display = isHarpoonGame ? 'none' : 'block';
+    document.getElementById('harpoon-game-wrap').style.display = isHarpoonGame ? 'block' : 'none';
     const pref = m.name ? `${m.name} ` : '';
-    document.getElementById('fish-title').textContent = `🎣 Клюёт: ${pref}${f.name} (${catchData.weight} кг)!`;
-    document.getElementById('fish-mods').textContent = mechs.length ? `Эффекты: ${mechs.join(', ')}` : 'Удерживай жёлтый бегунок в зелёной зоне!';
+    document.getElementById('fish-title').textContent = isHarpoonGame
+      ? `🔱 Погружение гарпуна (${depth} м): ${pref}${f.name}!`
+      : `🎣 Клюёт: ${pref}${f.name} (${catchData.weight} кг)!`;
+    document.getElementById('fish-mods').textContent = isHarpoonGame
+      ? 'Уворачивайся на A / D от скал и акул до самого дна!'
+      : (mechs.length ? `Эффекты: ${mechs.join(', ')}` : 'Удерживай жёлтый бегунок в зелёной зоне!');
   }
 
   function stopFishingMinigame(success) {
@@ -404,7 +448,7 @@ function initGame() {
     fishingState = null;
     document.getElementById('fishing-ui').style.display = 'none';
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
-    if (!success) showToast('💨 Рыба сорвалась с крючка!');
+    if (!success) showToast('💨 Рыба сорвалась / гарпун ударился о скалу!');
     else {
       const f = st.catchData.fish;
       if ((f.mech || []).includes('knockup_on_catch')) { playerVel.y = 18.0; onGround = false; showToast('🎈 Гравитационная фугу подбросила вас в небо!'); }
@@ -420,6 +464,46 @@ function initGame() {
   function updateFishingMinigame(dt) {
     if (!fishingState) return;
     const st = fishingState;
+    if (st.isHarpoonGame) {
+      const cvs = document.getElementById('harpoon-canvas');
+      const ctx = cvs.getContext('2d');
+      const moveDir = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      st.hpX = Math.max(16, Math.min(374, st.hpX + moveDir * 230 * dt));
+      st.hpDepth += 1.65 * dt;
+      document.getElementById('hp-depth-lbl').textContent = `${st.hpDepth.toFixed(1)} / ${st.maxDepth}`;
+
+      st.spawnCd -= dt;
+      if (st.spawnCd <= 0) {
+        st.spawnCd = Math.max(0.24, 0.55 - (st.hpDepth / 40));
+        st.obstacles.push({ x: 20 + Math.random() * 350, y: 230, w: 34 + Math.random() * 32, h: 16, isShark: Math.random() < 0.45 });
+      }
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, 390, 220);
+      const rem = st.maxDepth - st.hpDepth;
+      if (rem < 3.0) {
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 220 - (3.0 - rem) * 28, 390, 90);
+      }
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath(); ctx.moveTo(st.hpX, 46); ctx.lineTo(st.hpX - 10, 22); ctx.lineTo(st.hpX + 10, 22); ctx.fill();
+      ctx.strokeStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(st.hpX, 0); ctx.lineTo(st.hpX, 22); ctx.stroke();
+
+      for (let i = st.obstacles.length - 1; i >= 0; i--) {
+        const ob = st.obstacles.at(i);
+        ob.y -= 145 * dt;
+        ctx.fillStyle = ob.isShark ? '#ef4444' : '#64748b';
+        ctx.fillRect(ob.x - ob.w / 2, ob.y - ob.h / 2, ob.w, ob.h);
+        if (Math.abs(ob.x - st.hpX) < (ob.w / 2 + 8) && Math.abs(ob.y - 34) < (ob.h / 2 + 10)) {
+          stopFishingMinigame(false);
+          return;
+        }
+        if (ob.y < -20) st.obstacles.splice(i, 1);
+      }
+      if (st.hpDepth >= st.maxDepth) stopFishingMinigame(true);
+      return;
+    }
+
     st.vel += (keys.MouseLeft ? 1.85 : -1.75) * dt;
     st.vel *= 0.92;
     st.cursor = Math.max(0.02, Math.min(0.95, st.cursor + st.vel * dt));
@@ -456,7 +540,7 @@ function initGame() {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') return;
       if (msg.type === 'toast' || (msg.type === 'toast_to' && msg.to === selfId)) { showToast(msg.text); return; }
-      if (msg.type === 'fish_bite' && msg.to === selfId) { startFishingMinigame(msg.gear, msg.catch); return; }
+      if (msg.type === 'fish_bite' && msg.to === selfId) { startFishingMinigame(msg.gear, msg.catch, msg.depth || 8); return; }
       if (msg.type === 'fish_caught') {
         const c = msg.catch, fid = c.fish.id, prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
         caughtBestiary[fid] = { count: prev.count + 1, maxKg: Math.max(prev.maxKg, c.weight) };
@@ -520,6 +604,8 @@ function initGame() {
             }
           });
         });
+      }
+
       } else if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
@@ -589,7 +675,7 @@ function initGame() {
           bm.position.set(bd.x, bd.y + bobJump, bd.z);
           if (id === selfId) {
             const tipPos = new THREE.Vector3();
-            (handHarpoon.visible ? hpHead : rodTip).getWorldPosition(tipPos);
+            (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
             fishingLine.geometry.setFromPoints([tipPos, bm.position]);
             fishingLine.visible = true;
           }
@@ -600,7 +686,6 @@ function initGame() {
             scene.remove(m); bobberMeshes.delete(id);
           }
         });
-
         const seenFish = new Set();
         Object.entries(msg.wild_fish || {}).forEach(entry => {
           const id = entry.at(0), fd = entry.at(1); seenFish.add(id);
@@ -696,7 +781,8 @@ function initGame() {
     handManta.visible = (id === 'manta_ray');
     handRod.visible = ['wooden_rod', 'iron_rod', 'steel_rod', 'void_weaver_rod'].includes(id);
     handSpear.visible = ['wooden_spear', 'stone_spear', 'iron_spear', 'steel_spear'].includes(id);
-    handHarpoon.visible = (id === 'steel_harpoon' || id === 'halibut_harpoon');
+    handHarpoon.visible = (id === 'steel_harpoon');
+    handHalibut.visible = (id === 'halibut_harpoon' && isAuvPlayer());
 
     if (handRod.visible) {
       const rodCols = { wooden_rod: [0x92400e, 0xd97706], iron_rod: [0x94a3b8, 0x38bdf8], steel_rod: [0xe2e8f0, 0xfacc15], void_weaver_rod: [0x4c1d95, 0xc084fc] };
@@ -708,31 +794,26 @@ function initGame() {
       const c = spCols[id] || [0x78350f, 0x94a3b8];
       spShaft.material.color.setHex(c.at(0)); spTip.material.color.setHex(c.at(1));
     }
-    if (handHarpoon.visible) {
-      const isHal = (id === 'halibut_harpoon');
-      hpHead.material.color.setHex(isHal ? 0xc084fc : 0x38bdf8);
-      hpBarbL.material.color.setHex(isHal ? 0x22d3ee : 0x38bdf8);
-      hpSpool.material.color.setHex(isHal ? 0xe879f9 : 0xfacc15);
-    }
   }
   renderHotbar();
 
   const invGridEl = document.getElementById('inv-grid');
-  ALL_ITEMS.forEach(item => {
-    const card = document.createElement('div');
-    card.className = 'inv-item';
-    card.innerHTML = `<div class="slot-icon" style="background:${item.hex};width:30px;height:30px;"></div><span>${item.name}</span>`;
-    card.onclick = () => {
-      if (item.id === 'halibut_harpoon' && !isAuvPlayer()) {
-        showToast('🔒 Халибут гарпун доступен только для Аува!');
-        return;
-      }
-      hotbar.splice(selectedSlot, 1, item);
-      renderHotbar();
-      showToast(`Слот #${selectedSlot + 1}: ${item.name}`);
-    };
-    invGridEl.appendChild(card);
-  });
+  function renderInventoryGrid() {
+    invGridEl.innerHTML = '';
+    ALL_ITEMS.forEach(item => {
+      if (item.id === 'halibut_harpoon' && !isAuvPlayer()) return;
+      const card = document.createElement('div');
+      card.className = 'inv-item';
+      card.innerHTML = `<div class="slot-icon" style="background:${item.hex};width:30px;height:30px;"></div><span>${item.name}</span>`;
+      card.onclick = () => {
+        hotbar.splice(selectedSlot, 1, item);
+        renderHotbar();
+        showToast(`Слот #${selectedSlot + 1}: ${item.name}`);
+      };
+      invGridEl.appendChild(card);
+    });
+  }
+  renderInventoryGrid();
 
   function isSolid(x, y, z) {
     const b = getBlockAt(Math.round(x), Math.round(y), Math.round(z));
@@ -828,7 +909,6 @@ function initGame() {
       else playerVel.y = 0;
     } else onGround = false;
   }
-
   const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
@@ -838,20 +918,13 @@ function initGame() {
   document.querySelectorAll('.race-card').forEach(card => {
     card.onclick = () => {
       document.querySelectorAll('.race-card').forEach(c => c.classList.remove('selected')); card.classList.add('selected');
-      chosenRace = card.dataset.race;
-      const p = RACE_PRESETS[chosenRace];
-      document.getElementById('ed-racename').value = p.name;
-      document.getElementById('ed-skin').value = p.skin;
-      document.getElementById('ed-shirt').value = p.shirt;
-      document.getElementById('ed-pants').value = p.pants;
-      accSlotsData.at(0).type = p.acc;
-      loadAccSlotUI(0);
-      document.getElementById('ed-hp').value = p.hp;
-      document.getElementById('ed-spd').value = p.speed;
-      document.getElementById('ed-jmp').value = p.jump;
-      document.getElementById('ed-scl').value = p.scale;
-      updateEditorLabels();
-      refreshPreviewModel();
+      chosenRace = card.dataset.race; const p = RACE_PRESETS[chosenRace];
+      document.getElementById('ed-racename').value = p.name; document.getElementById('ed-skin').value = p.skin;
+      document.getElementById('ed-shirt').value = p.shirt; document.getElementById('ed-pants').value = p.pants;
+      accSlotsData.at(0).type = p.acc; loadAccSlotUI(0);
+      document.getElementById('ed-hp').value = p.hp; document.getElementById('ed-spd').value = p.speed;
+      document.getElementById('ed-jmp').value = p.jump; document.getElementById('ed-scl').value = p.scale;
+      updateEditorLabels(); refreshPreviewModel();
     };
   });
 
@@ -860,9 +933,7 @@ function initGame() {
     document.querySelectorAll('[data-accslot]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.accslot, 10) === idx));
     const s = accSlotsData.at(idx);
     document.querySelectorAll('.acc-card').forEach(c => c.classList.toggle('selected', c.dataset.acc === s.type));
-    document.getElementById('ed-acccol').value = s.col;
-    document.getElementById('ed-accmod').value = s.mod;
-    document.getElementById('ed-modcol').value = s.modCol;
+    document.getElementById('ed-acccol').value = s.col; document.getElementById('ed-accmod').value = s.mod; document.getElementById('ed-modcol').value = s.modCol;
   }
   document.querySelectorAll('[data-accslot]').forEach(btn => { btn.onclick = () => loadAccSlotUI(parseInt(btn.dataset.accslot, 10)); });
   document.querySelectorAll('.acc-card').forEach(card => { card.onclick = () => { accSlotsData.at(activeAccSlot).type = card.dataset.acc; loadAccSlotUI(activeAccSlot); refreshPreviewModel(); }; });
@@ -874,19 +945,17 @@ function initGame() {
     btn.onclick = () => {
       const b = BODY_PRESETS[btn.dataset.body];
       ['tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => document.getElementById(`ed-${k}`).value = b[k]);
-      updateEditorLabels();
-      refreshPreviewModel();
+      updateEditorLabels(); refreshPreviewModel();
     };
   });
   function updateEditorLabels() {
-    ['hp','spd','jmp','scl','tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => {
-      document.getElementById(`lbl-${k}`).textContent = document.getElementById(`ed-${k}`).value;
-    });
+    ['hp','spd','jmp','scl','tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => document.getElementById(`lbl-${k}`).textContent = document.getElementById(`ed-${k}`).value);
   }
   ['ed-skin','ed-haircol','ed-shirt','ed-pants','ed-hp','ed-spd','ed-jmp','ed-scl','ed-tw','ed-th','ed-td','ed-aw','ed-ah','ed-ad','ed-lw','ed-lh','ed-ld','ed-hw','ed-hd','ed-chest'].forEach(id => {
     document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
   });
   ['ed-hair','ed-eyes'].forEach(id => { document.getElementById(id).onchange = refreshPreviewModel; });
+
   function isAnyModalOpen() {
     return document.getElementById('editor-modal').style.display !== 'none' ||
            document.getElementById('settings-modal').style.display !== 'none' ||
@@ -903,25 +972,23 @@ function initGame() {
       jump: parseFloat(document.getElementById('ed-jmp').value), scale: scl, appearance: getCurrentAppearance()
     };
     localStorage.setItem('cubes2_character', JSON.stringify(lastProfilePayload));
+    renderInventoryGrid();
+    renderHotbar();
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(lastProfilePayload));
-    document.getElementById('editor-modal').style.display = 'none';
-    renderer.domElement.requestPointerLock();
+    document.getElementById('editor-modal').style.display = 'none'; renderer.domElement.requestPointerLock();
   };
 
   document.getElementById('btn-save-char').onclick = () => {
     const data = { name: document.getElementById('ed-name').value, customRaceName: document.getElementById('ed-racename').value, maxHp: parseInt(document.getElementById('ed-hp').value, 10), speed: parseFloat(document.getElementById('ed-spd').value), jump: parseFloat(document.getElementById('ed-jmp').value), scale: parseFloat(document.getElementById('ed-scl').value), appearance: getCurrentAppearance() };
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = `${data.name || 'character'}.json`;
-    a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `${data.name || 'character'}.json`; a.click();
   };
   document.getElementById('inp-load-char').onchange = e => {
     const f = e.target.files.item(0); if (!f) return; const r = new FileReader();
-    r.onload = () => { try { applySavedCharacterData(JSON.parse(r.result)); updateEditorLabels(); refreshPreviewModel(); showToast('✅ Персонаж загружен!'); } catch {} };
+    r.onload = () => { try { applySavedCharacterData(JSON.parse(r.result)); updateEditorLabels(); refreshPreviewModel(); renderInventoryGrid(); showToast('✅ Персонаж загружен!'); } catch {} };
     r.readAsText(f);
   };
 
-  function openInventory() { document.exitPointerLock(); document.getElementById('inv-target-slot').textContent = selectedSlot + 1; document.getElementById('inv-modal').style.display = 'flex'; }
+  function openInventory() { renderInventoryGrid(); document.exitPointerLock(); document.getElementById('inv-target-slot').textContent = selectedSlot + 1; document.getElementById('inv-modal').style.display = 'flex'; }
   document.getElementById('open-inv-btn').onclick = openInventory;
   document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
   document.getElementById('open-editor-btn').onclick = () => { document.exitPointerLock(); document.getElementById('editor-modal').style.display = 'flex'; prevRenderer.setSize(prevBox.clientWidth || 300, 155); refreshPreviewModel(); };
@@ -947,29 +1014,56 @@ function initGame() {
     if (fishingState) return;
     const item = hotbar.at(selectedSlot);
     const id = item ? item.id : '';
+    const isHarpoon = (id === 'steel_harpoon' || id === 'halibut_harpoon');
+    const isSpear = ['wooden_spear', 'stone_spear', 'iron_spear', 'steel_spear'].includes(id);
 
     if (e.button === 0 && (id === 'sword' || SPEAR_DAMAGE[id])) {
       swordSwing = 1.0;
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
-      const atk = playerPos.clone().addScaledVector(dir, 2.4 * playerStats.scale);
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       const dmg = SPEAR_DAMAGE[id] || 25;
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: atk.x, y: atk.y, z: atk.z, damage: dmg }));
-      if (id === 'halibut_harpoon' && isAuvPlayer()) showToast('👻 Фантомный залп Халибут Гарпуна!');
+      if (isHarpoon) {
+        if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
+        const start = camera.position.clone().addScaledVector(dir, 1.0);
+        const rays = (id === 'halibut_harpoon') ? [-0.14, -0.07, 0, 0.07, 0.14] : new Array(0);
+        rays.forEach(spread => {
+          const dShot = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
+          fire3DProjectile(start, dShot, 42, id === 'halibut_harpoon' ? 0xc084fc : 0x38bdf8, true);
+          for (let step = 2; step <= 26; step += 3) {
+            const pt = playerPos.clone().addScaledVector(dShot, step);
+            if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: pt.x, y: pt.y + 1.0, z: pt.z, damage: dmg }));
+          }
+        });
+        if (id === 'halibut_harpoon') showToast('🎩🐟 Фантомный залп Халибут-пушки!');
+      } else {
+        const atk = playerPos.clone().addScaledVector(dir, 2.6 * playerStats.scale);
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: atk.x, y: atk.y, z: atk.z, damage: dmg }));
+      }
+      return;
+    }
+
+    if (e.button === 2 && isSpear) {
+      swordSwing = 1.0;
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      const start = camera.position.clone().addScaledVector(dir, 1.0);
+      fire3DProjectile(start, dir, 34, 0xe2e8f0, false);
+      const dmg = SPEAR_DAMAGE[id] || 20;
+      for (let step = 3; step <= 22; step += 3) {
+        const pt = playerPos.clone().addScaledVector(dir, step);
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'attack', x: pt.x, y: pt.y + 1.0, z: pt.z, damage: dmg }));
+      }
+      showToast(`🗡️ Бросок: ${item.name}`);
       return;
     }
 
     if (e.button === 2 && ROD_TYPES.has(id)) {
-      if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут гарпун доступен только для Аува!'); return; }
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
+      if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
       showToast(`🎣 Заброс: ${item.name}`);
       return;
     }
 
-    const hit = getAimHit();
-    if (!hit) return;
+    const hit = getAimHit(); if (!hit) return;
     const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
     if (e.button === 0 && ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ type: 'break_block', x: gp.x, y: gp.y, z: gp.z }));
@@ -982,10 +1076,8 @@ function initGame() {
         return;
       }
       if (getBlockAt(tx, ty, tz) !== null) return;
-      const curDir = DIR_ORDER.at(dirIdx);
-      worldMods.set(`${tx},${ty},${tz}`, { type: id, dir: curDir });
-      const inside = boxCollides(playerPos.x, playerPos.y, playerPos.z);
-      worldMods.delete(`${tx},${ty},${tz}`);
+      const curDir = DIR_ORDER.at(dirIdx); worldMods.set(`${tx},${ty},${tz}`, { type: id, dir: curDir });
+      const inside = boxCollides(playerPos.x, playerPos.y, playerPos.z); worldMods.delete(`${tx},${ty},${tz}`);
       if (inside) { showToast('⚠️ Нельзя ставить блок в себя!'); return; }
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'place_block', x: tx, y: ty, z: tz, block: id, dir: curDir }));
     }
@@ -1019,32 +1111,32 @@ function initGame() {
     if (e.code.startsWith('Digit')) { const idx = parseInt(e.code.replace('Digit', ''), 10) - 1; if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); } }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
+
   let lastT = performance.now(), syncT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
-    if (previewModel && document.getElementById('editor-modal').style.display !== 'none') {
-      previewModel.rotation.y = prevYaw;
-      previewModel.rotation.x = prevPitch;
-      prevRenderer.render(prevScene, prevCam);
-    }
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (previewModel && document.getElementById('editor-modal').style.display !== 'none') { previewModel.rotation.y = prevYaw; previewModel.rotation.x = prevPitch; prevRenderer.render(prevScene, prevCam); }
     if (swordSwing > 0) {
       swordSwing = Math.max(0, swordSwing - dt * 5);
       handSword.rotation.x = 0.25 + Math.sin(swordSwing * Math.PI) * 1.1;
       handFishSword.rotation.x = Math.sin(swordSwing * Math.PI) * 0.9;
       handHarpoon.position.z = -0.78 - Math.sin(swordSwing * Math.PI) * 0.45;
+      handHalibut.position.z = -0.82 - Math.sin(swordSwing * Math.PI) * 0.35;
+    }
+    for (let i = activeProjectiles.length - 1; i >= 0; i--) {
+      const pr = activeProjectiles.at(i);
+      pr.mesh.position.addScaledVector(pr.vel, dt);
+      pr.life -= dt;
+      if (pr.life <= 0) { scene.remove(pr.mesh); activeProjectiles.splice(i, 1); }
     }
     updateFishingMinigame(dt);
     updatePhysics(dt, now);
     updateTerrainAroundPlayer();
     camera.position.set(playerPos.x, playerPos.y + 1.65 * playerStats.scale, playerPos.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
+    camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
     remotePlayers.forEach(rp => {
-      rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12));
-      rp.mesh.rotation.y = rp.targetYaw;
+      rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12)); rp.mesh.rotation.y = rp.targetYaw;
       const ud = rp.mesh.userData;
       if (ud && ud.body && ud.headPivot) {
         ud.body.rotation.x += ((rp.flying ? -Math.PI / 2 : 0) - ud.body.rotation.x) * Math.min(1, dt * 10);
@@ -1056,25 +1148,12 @@ function initGame() {
         if (ud.extHarpoon) ud.extHarpoon.visible = ['wooden_spear', 'stone_spear', 'iron_spear', 'steel_spear', 'steel_harpoon', 'halibut_harpoon'].includes(hi);
         if (ud.extManta) ud.extManta.visible = (hi === 'manta_ray');
         if (ud.armR) ud.armR.rotation.x = rp.swing ? -1.4 : 0;
-        if (ud.legL && ud.legR) {
-          const kick = rp.flying ? Math.sin(now * 0.01) * 0.35 : 0;
-          ud.legL.rotation.x = kick;
-          ud.legR.rotation.x = -kick;
-        }
-        if (ud.wingL && ud.wingR) {
-          const flap = rp.flying ? Math.sin(now * 0.012) * 0.45 + 0.55 : 0.35;
-          ud.wingL.rotation.y = flap;
-          ud.wingR.rotation.y = -flap;
-        }
+        if (ud.legL && ud.legR) { const kick = rp.flying ? Math.sin(now * 0.01) * 0.35 : 0; ud.legL.rotation.x = kick; ud.legR.rotation.x = -kick; }
+        if (ud.wingL && ud.wingR) { const flap = rp.flying ? Math.sin(now * 0.012) * 0.45 + 0.55 : 0.35; ud.wingL.rotation.y = flap; ud.wingR.rotation.y = -flap; }
       }
     });
     const hit = getAimHit();
-    if (hit) {
-      highlightBox.visible = true;
-      highlightBox.position.copy(hit.object.position);
-    } else {
-      highlightBox.visible = false;
-    }
+    if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
     if ((syncT += dt) > 0.08 && ws && ws.readyState === 1) {
       syncT = 0;
       const heldItem = (hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id) || '';
