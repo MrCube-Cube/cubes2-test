@@ -603,9 +603,6 @@ function initGame() {
               yaw -= da;
             }
           });
-        });
-      }
-
       } else if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
