@@ -910,7 +910,14 @@ function initGame() {
   const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
-  function getAimHit() { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); return raycaster.intersectObjects(Array.from(blockMeshes.values()), false).at(0) || null; }
+  function getAimHit() {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hit = raycaster.intersectObjects(Array.from(blockMeshes.values()), true).at(0) || null;
+    if (hit && !hit.object.userData.gridPos && hit.object.parent && hit.object.parent.userData.gridPos) {
+      hit.object.userData.gridPos = hit.object.parent.userData.gridPos;
+    }
+    return hit;
+  }
 
   let chosenRace = 'human';
   document.querySelectorAll('.race-card').forEach(card => {
