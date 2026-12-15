@@ -103,7 +103,7 @@ function makePixelTexture(baseHex, accentHex, pattern = 'noise', alpha = 1.0, ed
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
-  return new THREE.MeshLambertMaterial({ map: tex, transparent: alpha < 1.0, opacity: alpha });
+  return new THREE.MeshLambertMaterial({ map: tex, transparent: alpha < 1.0, opacity: alpha, depthWrite: alpha === 1.0 });
 }
 
 function makeDirectionalBoxMaterials(frontMat, backMat) {
