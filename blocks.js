@@ -89,6 +89,17 @@ function makePixelTexture(baseHex, accentHex, pattern = 'noise', alpha = 1.0, ed
     else if (edgeSide === 'bottom') ctx.fillRect(0, 12, 16, 4);
     else if (edgeSide === 'left') ctx.fillRect(0, 0, 4, 16);
     else if (edgeSide === 'right') ctx.fillRect(12, 0, 4, 16);
+  } else if (pattern === 'void_nuke') {
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.strokeStyle = '#a855f7';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, 15, 15);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(7, 7, 2, 2);
+    ctx.fillRect(3, 3, 3, 3); ctx.fillRect(5, 5, 2, 2);
+    ctx.fillRect(10, 3, 3, 3); ctx.fillRect(9, 5, 2, 2);
+    ctx.fillRect(6, 11, 4, 3); ctx.fillRect(7, 10, 2, 2);
   } else if (pattern === 'mech_back') {
     ctx.fillStyle = '#334155';
     ctx.fillRect(2, 2, 12, 12);
@@ -128,7 +139,8 @@ function getBlockMaterials(type) {
     lift: ['#3f51b5','#c5cae9','planks',1], bearing: ['#009688','#b2dfdb','noise',1],
     magnet: ['#d500f9','#f3e5f5','noise',1], water: ['#2563eb','#60a5fa','noise',0.58],
     saltwater: ['#0369a1','#38bdf8','noise',0.64], lava: ['#ea580c','#facc15','noise',0.95],
-    diamond: ['#22d3ee','#0891b2','noise',1], lamp: ['#fef08a','#ffffff','glass',1]
+    diamond: ['#22d3ee','#0891b2','noise',1], lamp: ['#fef08a','#ffffff','glass',1],
+    void_nuke: ['#09090b','#c084fc','void_nuke',1]
   };
   if (type === 'grass') {
     const top = makePixelTexture('#4ade80', '#22c55e');
@@ -159,19 +171,21 @@ function applyBlockOrientation(mesh, dir) {
   else if (dir === 'D') mesh.rotation.x = -Math.PI / 2;
 }
 
+function isLavaZone(x, z) {
+  return Math.sin(x * 0.014 + z * 0.014) > 0.72;
+}
+
 function calcTerrainH(x, z) {
   const edgeDist = Math.max(Math.abs(x), Math.abs(z));
   if (edgeDist > 410) {
     const t = Math.min(1.0, (edgeDist - 410) / 55.0);
     const wave = Math.sin(x * 0.04) * 2 + Math.cos(z * 0.04) * 2;
-    return Math.trunc(-12 * t + wave * (1.0 - t * 0.5));
+    return Math.trunc(-10 * t + wave * (1.0 - t * 0.5));
   }
   const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
-  const hills = Math.sin(x * 0.035) * 7 + Math.cos(z * 0.035) * 7;
-  const mountains = (ridge * ridge) * 38;
-  const cVal = Math.abs(Math.sin((x - z) * 0.012));
-  const canyon = cVal < 0.14 ? -Math.trunc((0.14 - cVal) * 110) : 0;
-  return Math.trunc(hills + mountains + canyon);
+  const hills = Math.sin(x * 0.032) * 8 + Math.cos(z * 0.032) * 8;
+  const mountains = (ridge * ridge) * 36;
+  return Math.trunc(hills + mountains);
 }
 
 function getBaseBlock(x, y, z) {
@@ -186,11 +200,12 @@ function getBaseBlock(x, y, z) {
     if (y >= h - 2) return { type: 'sand', dir: 'N' };
     return { type: 'stone', dir: 'N' };
   }
-  if (h <= -11 && y <= -11 && y > h) return { type: 'lava', dir: 'N' };
-  if (h <= -4 && y <= -4 && y > h) return { type: 'water', dir: 'N' };
+  if (h <= -4 && y <= -4 && y > h) {
+    return { type: isLavaZone(x, z) ? 'lava' : 'water', dir: 'N' };
+  }
   if (y > h) return null;
-  if (y === h) {
-    if (h <= -3) return { type: 'sand', dir: 'N' };
+  if (y == h) {
+    if (h <= -3) return { type: isLavaZone(x, z) ? 'stone' : 'sand', dir: 'N' };
     return { type: h > 22 ? 'stone' : 'grass', dir: 'N' };
   }
   if (y >= h - 3 && h <= 22) return { type: 'dirt', dir: 'N' };
