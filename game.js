@@ -261,7 +261,7 @@ function initGame() {
           continue;
         }
         const h = calcTerrainH(x, z);
-        if (h <= -5) {
+        if (h <= -4) {
           for (let wy = h + 1; wy <= -5; wy++) {
             if (!blockMeshes.has(`${x},${wy},${z}`) && !worldMods.has(`${x},${wy},${z}`)) syncBlockMesh(x, wy, z);
           }
@@ -1111,6 +1111,12 @@ function initGame() {
       const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
       const b = getBlockAt(gp.x, gp.y, gp.z); if (!b) return;
       if (b.type === 'seat' || b.type === 'seat2') { seatedPos = { x: gp.x, y: gp.y, z: gp.z, type: b.type }; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z })); }
+           else if (b.type === 'ship_harpoon') {
+        const dVec = DIR_VECS[b.dir || 'N'] || DIR_VECS.N;
+        const vDir = new THREE.Vector3(dVec.at(0), dVec.at(1), dVec.at(2));
+        fire3DProjectile(new THREE.Vector3(gp.x, gp.y + 0.35, gp.z), vDir, 38, 0x38bdf8, true);
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z }));
+      }
       else if (ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z, down: e.shiftKey })); if (b.type === 'lift') showToast(e.shiftKey ? '⬇️ Лифт вниз' : '⬆️ Лифт вверх'); }
     }
     if (e.code.startsWith('Digit')) { const idx = parseInt(e.code.replace('Digit', ''), 10) - 1; if (idx >= 0 && idx < hotbar.length) { selectedSlot = idx; renderHotbar(); } }
