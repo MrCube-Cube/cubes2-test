@@ -41,21 +41,33 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
     if pid in bobbers:
         bobbers.pop(pid, None)
         return None
-    bx = p["x"] + dx * 1.1
-    by = p["y"] + 1.5
-    bz = p["z"] + dz * 1.1
+    land_x, land_y, land_z = p["x"] + dx * 6.0, p["y"] + 1.5 + dy * 6.0, p["z"] + dz * 6.0
+    found_biome = None
+    for step in range(2, 48):
+        dist = step * 0.5
+        tx = p["x"] + dx * dist
+        ty = p["y"] + 1.55 + dy * dist
+        tz = p["z"] + dz * dist
+        if abs(tx) > 500 or abs(tz) > 500 or ty < -490:
+            land_x, land_y, land_z = tx, ty, tz
+            found_biome = "void"
+            break
+        b = get_block(round(tx), round(ty), round(tz))
+        if b and b.get("type") in ("water", "saltwater", "lava"):
+            land_x, land_y, land_z = tx, float(round(ty)) + 0.65, tz
+            found_biome = "freshwater" if b["type"] == "water" else b["type"]
+            break
+        elif b is not None:
+            break
     bobbers[pid] = {
         "owner": pid,
         "gear": gear_id,
-        "x": bx,
-        "y": by,
-        "z": bz,
-        "vx": dx * 7.5,
-        "vy": max(3.5, dy * 5.0 + 3.5),
-        "vz": dz * 7.5,
-        "landed": False,
-        "biome": None,
-        "wait_t": random.uniform(1.8, 3.5),
+        "x": land_x,
+        "y": land_y,
+        "z": land_z,
+        "landed": found_biome is not None,
+        "biome": found_biome or "void",
+        "wait_t": random.uniform(1.5, 2.8),
         "hooked": None
     }
     return bobbers[pid]
@@ -112,50 +124,36 @@ async def step_fishing(dt, players, broadcast):
             bobbers.pop(pid, None)
             continue
         if not bob["landed"]:
-            bob["vy"] -= 18.0 * dt
-            bob["x"] += bob["vx"] * dt
-            bob["y"] += bob["vy"] * dt
-            bob["z"] += bob["vz"] * dt
-            b_here = get_block(round(bob["x"]), round(bob["y"]), round(bob["z"]))
-            if b_here and b_here.get("type") in ("water", "saltwater", "lava"):
-                bob["landed"] = True
-                bob["biome"] = "freshwater" if b_here["type"] == "water" else b_here["type"]
-                bob["y"] = float(round(bob["y"])) + 0.62
-            elif abs(bob["x"]) > 500 or abs(bob["z"]) > 500 or bob["y"] < -490:
-                bob["landed"] = True
-                bob["biome"] = "void"
-            elif b_here:
-                bobbers.pop(pid, None)
-                await broadcast({"type": "toast_to", "to": pid, "text": "⚠️ Поплавок упал на сушу!"})
-                continue
-        else:
-            if bob["hooked"] is None:
-                bob["wait_t"] -= dt
-                if bob["wait_t"] <= 0:
-                    gear = GEAR_DB.get(bob["gear"], GEAR_DB["wooden_rod"])
-                    if bob["biome"] not in gear["liquids"]:
-                        bobbers.pop(pid, None)
-                        await broadcast({"type": "toast_to", "to": pid, "text": f"🔥 {gear['name']} не выдержала стихию ({bob['biome']})!"})
-                        continue
-                    depth = 1
-                    bx_r, by_r, bz_r = round(bob["x"]), round(bob["y"] - 0.6), round(bob["z"])
-                    for dy in range(0, -40, -1):
-                        wb = get_block(bx_r, by_r + dy, bz_r)
-                        if wb and wb.get("type") in ("water", "saltwater", "lava"):
-                            depth += 1
-                        elif bob["biome"] == "void" and dy > -18:
-                            depth += 1
-                        else:
-                            break
-                    catch_data = roll_fish_catch(bob["biome"], bob["gear"])
-                    bob["hooked"] = catch_data
-                    await broadcast({
-                        "type": "fish_bite",
-                        "to": pid,
-                        "gear": gear,
-                        "catch": catch_data,
-                        "depth": max(4, depth)
-                    })
+            bobbers.pop(pid, None)
+            await broadcast({"type": "toast_to", "to": pid, "text": "⚠️ Наведите прицел на воду, океан, лаву или пустоту!"})
+            continue
+        if bob["hooked"] is None:
+            bob["wait_t"] -= dt
+            if bob["wait_t"] <= 0:
+                gear = GEAR_DB.get(bob["gear"], GEAR_DB["wooden_rod"])
+                if bob["biome"] not in gear["liquids"]:
+                    bobbers.pop(pid, None)
+                    await broadcast({"type": "toast_to", "to": pid, "text": f"🔥 {gear['name']} не выдержала стихию ({bob['biome']})!"})
+                    continue
+                depth = 1
+                bx_r, by_r, bz_r = round(bob["x"]), round(bob["y"] - 0.6), round(bob["z"])
+                for dy in range(0, -40, -1):
+                    wb = get_block(bx_r, by_r + dy, bz_r)
+                    if wb and wb.get("type") in ("water", "saltwater", "lava"):
+                        depth += 1
+                    elif bob["biome"] == "void" and dy > -18:
+                        depth += 1
+                    else:
+                        break
+                catch_data = roll_fish_catch(bob["biome"], bob["gear"])
+                bob["hooked"] = catch_data
+                await broadcast({
+                    "type": "fish_bite",
+                    "to": pid,
+                    "gear": gear,
+                    "catch": catch_data,
+                    "depth": max(4, depth)
+                })
 
 async def step_mobs(dt, players, broadcast):
     if mobs and players:
