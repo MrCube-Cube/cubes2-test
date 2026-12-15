@@ -41,21 +41,21 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
     if pid in bobbers:
         bobbers.pop(pid, None)
         return None
-    bx = p["x"] + dx * 3.5
-    by = p["y"] + 1.4 + dy * 1.5
-    bz = p["z"] + dz * 3.5
+    bx = p["x"] + dx * 1.1
+    by = p["y"] + 1.5
+    bz = p["z"] + dz * 1.1
     bobbers[pid] = {
         "owner": pid,
         "gear": gear_id,
         "x": bx,
         "y": by,
         "z": bz,
-        "vx": dx * 9.5,
-        "vy": max(2.2, dy * 6.0 + 2.8),
-        "vz": dz * 9.5,
+        "vx": dx * 7.5,
+        "vy": max(3.5, dy * 5.0 + 3.5),
+        "vz": dz * 7.5,
         "landed": False,
         "biome": None,
-        "wait_t": random.uniform(2.0, 4.2),
+        "wait_t": random.uniform(1.8, 3.5),
         "hooked": None
     }
     return bobbers[pid]
