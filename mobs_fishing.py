@@ -41,9 +41,11 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
     if pid in bobbers:
         bobbers.pop(pid, None)
         return None
-    land_x, land_y, land_z = p["x"] + dx * 6.0, p["y"] + 1.2 + dy * 6.0, p["z"] + dz * 6.0
+    land_x = p["x"] + dx * 6.0
+    land_y = p["y"] + 1.0 + dy * 4.0
+    land_z = p["z"] + dz * 6.0
     found_biome = None
-    for step in range(2, 56):
+    for step in range(2, 60):
         dist = step * 0.4
         tx = p["x"] + dx * dist
         ty = p["y"] + 1.55 + dy * dist
@@ -52,10 +54,10 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
             land_x, land_y, land_z = tx, ty, tz
             found_biome = "void"
             break
-        for off_y in (0, 1, -1):
+        for off_y in (0, 1, -1, -2):
             b = get_block(round(tx), round(ty) + off_y, round(tz))
             if b and b.get("type") in ("water", "saltwater", "lava"):
-                land_x, land_y, land_z = tx, float(round(ty) + off_y) + 0.65, tz
+                land_x, land_y, land_z = tx, float(round(ty) + off_y) + 0.55, tz
                 found_biome = "freshwater" if b["type"] == "water" else b["type"]
                 break
         if found_biome:
@@ -68,14 +70,13 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
         "z": land_z,
         "landed": True,
         "biome": found_biome or "freshwater",
-        "wait_t": random.uniform(1.5, 2.8),
+        "wait_t": random.uniform(1.8, 3.2),
         "hooked": None
     }
     return bobbers[pid]
 
-
 async def step_fishing(dt, players, broadcast):
-    if players and len(wild_fish) < 28 and random.random() < 0.45:
+    if players and len(wild_fish) < 30 and random.random() < 0.55:
         p = random.choice(list(players.values()))
         fx = p["x"] + random.uniform(-24, 24)
         fz = p["z"] + random.uniform(-24, 24)
@@ -97,11 +98,10 @@ async def step_fishing(dt, players, broadcast):
                     wild_fish[fid] = {
                         "biome": med,
                         "kind": "ocean_fish" if med == "saltwater" else "river_fish",
-                        "x": fx, "y": float(check_y) - 0.15, "z": fz,
+                        "x": fx, "y": float(check_y) - 0.1, "z": fz,
                         "yaw": random.uniform(0, 6.28), "life": 40.0
                     }
                     break
-
 
     for fid, wf in list(wild_fish.items()):
         wf["life"] -= dt
@@ -125,10 +125,6 @@ async def step_fishing(dt, players, broadcast):
     for pid, bob in list(bobbers.items()):
         if pid not in players:
             bobbers.pop(pid, None)
-            continue
-        if not bob["landed"]:
-            bobbers.pop(pid, None)
-            await broadcast({"type": "toast_to", "to": pid, "text": "⚠️ Наведите прицел на воду, океан, лаву или пустоту!"})
             continue
         if bob["hooked"] is None:
             bob["wait_t"] -= dt
