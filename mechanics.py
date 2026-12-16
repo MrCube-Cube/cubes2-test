@@ -20,7 +20,7 @@ def get_slime_structure(sx, sy, sz, max_blocks=250):
         if k in visited:
             continue
         b = get_block(cx, cy, cz)
-        if not b or b["type"] in ("grass", "dirt", "stone", "water", "lava"):
+        if not b or b["type"] in ("grass", "dirt", "sand", "stone", "water", "saltwater", "lava"):
             continue
         if b["type"] == "balloon":
             has_balloon = True
