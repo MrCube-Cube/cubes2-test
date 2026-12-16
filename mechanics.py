@@ -8,7 +8,7 @@ magnets = {}
 ROT_CW = {"N": "E", "E": "S", "S": "W", "W": "N", "U": "U", "D": "D"}
 ROT_CCW = {"N": "W", "W": "S", "S": "E", "E": "N", "U": "U", "D": "D"}
 
-def get_slime_structure(sx, sy, sz, max_blocks=80):
+def get_slime_structure(sx, sy, sz, max_blocks=250):
     visited = set()
     queue = [(sx, sy, sz)]
     result = []
