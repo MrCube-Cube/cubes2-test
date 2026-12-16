@@ -645,11 +645,12 @@ function initGame() {
               const prx = playerPos.x - b.cx, prz = playerPos.z - b.cz, da = 1.6 * 0.05;
               playerPos.x = b.cx + prx * Math.cos(da) - prz * Math.sin(da);
               playerPos.z = b.cz + prx * Math.sin(da) + prz * Math.cos(da);
-              yaw -= da;
+                          yaw -= da;
             }
           });
         });
-      }
+      } else if (msg.type === 'mobs') {
+
 
 
       } else if (msg.type === 'mobs') {
