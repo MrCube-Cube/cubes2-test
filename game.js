@@ -131,7 +131,7 @@ function initGame() {
   camera.add(handSword, handRod, handSpear, handHarpoon, handFishSword, handManta, handHalibut);
   scene.add(camera);
 
-  const activeProjectiles = [];
+  const activeProjectiles = new Array(0);
   function fire3DProjectile(startPos, dir, speed, colorHex, isHarpoon) {
     const g = new THREE.Group();
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.3), new THREE.MeshLambertMaterial({ color: isHarpoon ? 0x1e293b : 0x78350f }));
@@ -145,7 +145,6 @@ function initGame() {
     activeProjectiles.push({ mesh: g, vel: dir.clone().multiplyScalar(speed), life: 1.6 });
   }
 
-  // Объёмная 3D-леска (видно на любом фоне!)
   const fishingLine = new THREE.Mesh(
     new THREE.CylinderGeometry(0.015, 0.015, 1, 6),
     new THREE.MeshBasicMaterial({ color: 0xfef08a })
@@ -154,15 +153,18 @@ function initGame() {
   fishingLine.frustumCulled = false;
   scene.add(fishingLine);
 
+  let localBobberMesh = null;
+  const waterParticles = new Array(0);
+
   let swordSwing = 0;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'glass', 'slime', 'balloon']);
   const faceGeoCache = {};
-   function getCulledBoxGeometry(mask) {
+  function getCulledBoxGeometry(mask) {
     if (faceGeoCache[mask]) return faceGeoCache[mask];
     const g = new THREE.BoxGeometry(1, 1, 1);
     const origIdx = g.index.array;
-    const keepIdx = [];
+    const keepIdx = new Array(0);
     g.clearGroups();
     for (let f = 0; f < 6; f++) {
       if (mask & (1 << f)) {
@@ -183,7 +185,7 @@ function initGame() {
   const mobsMap = new Map();
   const bobberMeshes = new Map();
   const wildFishMeshes = new Map();
-  const fireballsArr = [];
+  const fireballsArr = new Array(0);
   let renderDistance = 30;
   let selfId = null;
 
@@ -368,7 +370,6 @@ function initGame() {
     prevLastX = e.clientX; prevLastY = e.clientY;
   });
 
-
   let activeAccSlot = 0;
   const accSlotsData = [
     { type: 'none', col: '#facc15', mod: 'none', modCol: '#38bdf8' },
@@ -429,7 +430,6 @@ function initGame() {
   document.getElementById('open-bestiary-btn').onclick = () => { document.exitPointerLock(); renderBestiary('all'); document.getElementById('bestiary-modal').style.display = 'flex'; };
   document.getElementById('close-bestiary-btn').onclick = () => { document.getElementById('bestiary-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
 
-
   function applySavedCharacterData(saved) {
     if (!saved) return;
     if (saved.name) document.getElementById('ed-name').value = saved.name;
@@ -461,6 +461,14 @@ function initGame() {
   let seatedPos = null;
   let fishingState = null;
 
+  function clearLocalBobber() {
+    if (localBobberMesh) {
+      scene.remove(localBobberMesh);
+      localBobberMesh = null;
+    }
+    fishingLine.visible = false;
+  }
+
   function startFishingMinigame(gear, catchData, depth = 8) {
     const f = catchData.fish;
     const m = catchData.mutation;
@@ -470,7 +478,7 @@ function initGame() {
       isHarpoonGame, catchData, gear, mechs,
       cursor: 0.35, vel: 0, zonePos: 0.25, zoneWidth: gear.control || 0.28, zoneTarget: 0.5,
       progress: 0.28, biteTimer: 2.2,
-      hpX: 195, hpDepth: 0, maxDepth: depth, obstacles: [], spawnCd: 0.45
+      hpX: 195, hpDepth: 0, maxDepth: depth, obstacles: new Array(0), spawnCd: 0.45
     };
     document.getElementById('fishing-ui').style.display = 'block';
     document.getElementById('rod-game-wrap').style.display = isHarpoonGame ? 'none' : 'block';
@@ -488,6 +496,7 @@ function initGame() {
     if (!fishingState) return;
     const st = fishingState;
     fishingState = null;
+    clearLocalBobber();
     document.getElementById('fishing-ui').style.display = 'none';
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
     if (!success) showToast('💨 Рыба сорвалась / гарпун ударился о скалу!');
@@ -502,7 +511,6 @@ function initGame() {
       }
     }
   }
-
 
   function updateFishingMinigame(dt) {
     if (!fishingState) return;
@@ -573,7 +581,6 @@ function initGame() {
     if (st.progress >= 1.0) stopFishingMinigame(true);
     else if (st.progress <= 0.0) stopFishingMinigame(false);
   }
-
 
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -649,13 +656,11 @@ function initGame() {
               const prx = playerPos.x - b.cx, prz = playerPos.z - b.cz, da = 1.6 * 0.05;
               playerPos.x = b.cx + prx * Math.cos(da) - prz * Math.sin(da);
               playerPos.z = b.cz + prx * Math.sin(da) + prz * Math.cos(da);
-                          yaw -= da;
+              yaw -= da;
             }
           });
         });
-      } else if (msg.type === 'mobs') {
-
-
+      }
 
       } else if (msg.type === 'mobs') {
         const seen = new Set();
@@ -712,7 +717,9 @@ function initGame() {
 
         const seenBob = new Set();
         Object.entries(msg.bobbers || {}).forEach(entry => {
-          const id = entry.at(0), bd = entry.at(1); seenBob.add(id);
+          const id = entry.at(0), bd = entry.at(1);
+          if (id === selfId) return;
+          seenBob.add(id);
           let bm = bobberMeshes.get(id);
           if (!bm) {
             bm = new THREE.Group();
@@ -724,22 +731,9 @@ function initGame() {
           }
           const bobJump = bd.hooked ? Math.sin(performance.now() * 0.03) * 0.25 : Math.sin(performance.now() * 0.005) * 0.07;
           bm.position.set(bd.x, bd.y + bobJump, bd.z);
-          if (id === selfId) {
-            const tipPos = new THREE.Vector3();
-            (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
-            const dist = tipPos.distanceTo(bm.position);
-            fishingLine.position.copy(tipPos).lerp(bm.position, 0.5);
-            fishingLine.scale.set(1, Math.max(0.1, dist), 1);
-            fishingLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bm.position.clone().sub(tipPos).normalize());
-            fishingLine.visible = true;
-          }
         });
-        bobberMeshes.forEach((m, id) => {
-          if (!seenBob.has(id)) {
-            if (id === selfId) fishingLine.visible = false;
-            scene.remove(m); bobberMeshes.delete(id);
-          }
-        });
+        bobberMeshes.forEach((m, id) => { if (!seenBob.has(id)) { scene.remove(m); bobberMeshes.delete(id); } });
+
 
         const seenFish = new Set();
         Object.entries(msg.wild_fish || {}).forEach(entry => {
@@ -807,6 +801,7 @@ function initGame() {
   }
   connectWS();
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
+
 
   const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
   const playerPos = new THREE.Vector3(0, 18, 0), playerVel = new THREE.Vector3(0, 0, 0);
@@ -966,6 +961,7 @@ function initGame() {
     } else onGround = false;
   }
 
+
   const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
@@ -1073,6 +1069,7 @@ function initGame() {
   window.addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)); } });
   window.addEventListener('contextmenu', e => e.preventDefault());
 
+
   window.addEventListener('mousedown', e => {
     if (e.button === 0) keys.MouseLeft = true;
     if (document.pointerLockElement !== renderer.domElement) return;
@@ -1089,7 +1086,7 @@ function initGame() {
       if (isHarpoon) {
         if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
         const start = camera.position.clone().addScaledVector(dir, 1.0);
-        const rays = (id === 'halibut_harpoon') ? [-0.14, -0.07, 0, 0.07, 0.14] : new Array(0);
+        const rays = (id === 'halibut_harpoon') ? [-0.14, -0.07, 0, 0.07, 0.14] : new Array(1).fill(0);
         rays.forEach(spread => {
           const dShot = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
           fire3DProjectile(start, dShot, 42, id === 'halibut_harpoon' ? 0xc084fc : 0x38bdf8, true);
@@ -1123,6 +1120,27 @@ function initGame() {
     if (e.button === 2 && ROD_TYPES.has(id)) {
       if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
       const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      if (localBobberMesh) {
+        clearLocalBobber();
+      } else {
+        let bx = playerPos.x + dir.x * 6, by = playerPos.y + 1.0, bz = playerPos.z + dir.z * 6;
+        for (let s = 2; s < 55; s++) {
+          const tx = playerPos.x + dir.x * (s * 0.4), ty = playerPos.y + 1.55 + dir.y * (s * 0.4), tz = playerPos.z + dir.z * (s * 0.4);
+          const b = getBlockAt(Math.round(tx), Math.round(ty), Math.round(tz));
+          if (b && (b.type === 'water' || b.type === 'saltwater' || b.type === 'lava')) {
+            bx = tx; by = Math.round(ty) + 0.55; bz = tz; break;
+          }
+          if (Math.abs(tx) > 500 || Math.abs(tz) > 500) { bx = tx; by = ty; bz = tz; break; }
+        }
+        localBobberMesh = new THREE.Group();
+        const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        bTop.position.y = 0.35;
+        localBobberMesh.add(bBot, bTop);
+        localBobberMesh.position.set(bx, by, bz);
+        localBobberMesh.userData = { baseY: by, wakeAngle: Math.random() * 6.28, wakeDist: 5.5 };
+        scene.add(localBobberMesh);
+      }
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
       showToast(`🎣 Заброс: ${item.name}`);
       return;
@@ -1200,6 +1218,34 @@ function initGame() {
       pr.mesh.position.addScaledVector(pr.vel, dt);
       pr.life -= dt;
       if (pr.life <= 0) { scene.remove(pr.mesh); activeProjectiles.splice(i, 1); }
+    }
+    if (localBobberMesh) {
+      const ud = localBobberMesh.userData;
+      localBobberMesh.position.y = ud.baseY + Math.sin(now * 0.006) * 0.08;
+      const tipPos = new THREE.Vector3();
+      (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
+      const dist = tipPos.distanceTo(localBobberMesh.position);
+      fishingLine.position.copy(tipPos).lerp(localBobberMesh.position, 0.5);
+      fishingLine.scale.set(1, Math.max(0.1, dist), 1);
+      fishingLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), localBobberMesh.position.clone().sub(tipPos).normalize());
+      fishingLine.visible = true;
+
+      if (Math.random() < 0.35) {
+        ud.wakeDist = Math.max(0.1, ud.wakeDist - dt * 2.4);
+        const px = localBobberMesh.position.x + Math.cos(ud.wakeAngle) * ud.wakeDist;
+        const pz = localBobberMesh.position.z + Math.sin(ud.wakeAngle) * ud.wakeDist;
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+        pm.position.set(px, ud.baseY + 0.05, pz);
+        scene.add(pm);
+        waterParticles.push({ mesh: pm, life: 0.45 });
+        if (ud.wakeDist <= 0.2) { ud.wakeAngle = Math.random() * 6.28; ud.wakeDist = 5.5; }
+      }
+    }
+    for (let i = waterParticles.length - 1; i >= 0; i--) {
+      const wp = waterParticles.at(i);
+      wp.life -= dt;
+      wp.mesh.position.y += dt * 0.4;
+      if (wp.life <= 0) { scene.remove(wp.mesh); waterParticles.splice(i, 1); }
     }
     updateFishingMinigame(dt);
     updatePhysics(dt, now);
