@@ -59,16 +59,14 @@ function buildCharacterMesh(app, scale = 1.0) {
   bodyPivot.add(torso);
 
   if (chestVal > 0.01) {
-    const cH = torsoH * (0.34 + chestVal * 0.35);
-    const cD = chestVal * 0.85;
-    // 1. Плавное основание из грудной клетки (без наклона и без щелей)
-    const baseBust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.99, cH, cD * 0.55 + 0.04), shirtM);
-    baseBust.position.set(0, torsoH * 0.64, -torsoD / 2 - (cD * 0.55) / 2 + 0.02);
-    // 2. Передний округлый выступ (создаёт анатомичный профиль сбоку)
-    const frontBust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.94, cH * 0.62, cD * 0.55), shirtM);
-    frontBust.position.set(0, torsoH * 0.59, -torsoD / 2 - cD * 0.72);
-    bodyPivot.add(baseBust, frontBust);
+    const cH = torsoH * (0.36 + chestVal * 0.35);
+    const cD = chestVal * 0.9 + 0.06;
+    const bust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.99, cH, cD), shirtM);
+    bust.position.set(0, torsoH * 0.63, -torsoD / 2 - (cD - 0.06) * 0.38);
+    bust.rotation.x = 0.28;
+    bodyPivot.add(bust);
   }
+
 
 
   const armH = 0.72 * ah, armW = 0.20 * aw, armD = 0.22 * ad;
