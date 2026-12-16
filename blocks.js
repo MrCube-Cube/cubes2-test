@@ -176,36 +176,25 @@ function isLavaZone(x, z) {
 }
 
 function calcTerrainH(x, z) {
-  const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-  if (edgeDist > 410) {
-    const t = Math.min(1.0, (edgeDist - 410) / 55.0);
-    const wave = Math.sin(x * 0.04) * 2 + Math.cos(z * 0.04) * 2;
-    return Math.trunc(-10 * t + wave * (1.0 - t * 0.5));
-  }
+  const continent = Math.sin(x * 0.0045) * 9.0 + Math.cos(z * 0.0045) * 9.0;
   const ridge = Math.abs(Math.sin(x * 0.018) * Math.cos(z * 0.018));
-  const hills = Math.sin(x * 0.032) * 8 + Math.cos(z * 0.032) * 8;
-  const mountains = (ridge * ridge) * 36;
-  return Math.trunc(hills + mountains);
+  const hills = Math.sin(x * 0.032) * 5.0 + Math.cos(z * 0.032) * 5.0;
+  const mountains = (continent > -2.0) ? (ridge * ridge) * 32.0 : (ridge * ridge) * 8.0;
+  const spawnSafe = Math.max(0.0, 1.0 - Math.hypot(x, z) / 60.0) * 10.0;
+  return Math.trunc(continent + hills + mountains + spawnSafe);
 }
 
 function getBaseBlock(x, y, z) {
-  const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-  if (edgeDist > 500) return null;
+  if (Math.abs(x) > 500 || Math.abs(z) > 500 || y < -500) return null;
   const h = calcTerrainH(x, z);
-  if (y < -500) return null;
 
-  if (edgeDist > 410) {
-    if (y > -2) return null;
-    if (y > h) return { type: 'saltwater', dir: 'N' };
-    if (y >= h - 2) return { type: 'sand', dir: 'N' };
-    return { type: 'stone', dir: 'N' };
-  }
   if (h <= -4 && y <= -4 && y > h) {
-    return { type: isLavaZone(x, z) ? 'lava' : 'water', dir: 'N' };
+    if (isLavaZone(x, z) && h >= -8) return { type: 'lava', dir: 'N' };
+    return { type: h <= -8 ? 'saltwater' : 'water', dir: 'N' };
   }
   if (y > h) return null;
   if (y == h) {
-    if (h <= -3) return { type: isLavaZone(x, z) ? 'stone' : 'sand', dir: 'N' };
+    if (h <= -3) return { type: (isLavaZone(x, z) && h >= -8) ? 'stone' : 'sand', dir: 'N' };
     return { type: h > 22 ? 'stone' : 'grass', dir: 'N' };
   }
   if (y >= h - 3 && h <= 22) return { type: 'dirt', dir: 'N' };
