@@ -500,8 +500,12 @@ function initGame() {
     document.getElementById('fishing-ui').style.display = 'none';
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
     if (!success) showToast('💨 Рыба сорвалась / гарпун ударился о скалу!');
-    else {
-      const f = st.catchData.fish;
+    else { 
+            const f = st.catchData.fish;
+            const fid = f.id, prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
+      caughtBestiary[fid] = { count: prev.count + 1, maxKg: Math.max(prev.maxKg, st.catchData.weight) };
+      saveBestiary();
+      showToast(`🏆 Поймано: ${f.name} (${st.catchData.weight} кг)!`);
       if ((f.mech || []).includes('knockup_on_catch')) { playerVel.y = 18.0; onGround = false; showToast('🎈 Гравитационная фугу подбросила вас в небо!'); }
       if ((f.mech || []).includes('damage_on_catch')) {
         playerStats.hp = Math.max(1, playerStats.hp - 5);
@@ -1116,34 +1120,76 @@ function initGame() {
       return;
     }
 
-    if (e.button === 2 && ROD_TYPES.has(id)) {
+       if (e.button === 2 && ROD_TYPES.has(id)) {
       if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
       const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       if (localBobberMesh) {
         clearLocalBobber();
-      } else {
-        let bx = playerPos.x + dir.x * 6, by = playerPos.y + 1.0, bz = playerPos.z + dir.z * 6;
-        for (let s = 2; s < 55; s++) {
-          const tx = playerPos.x + dir.x * (s * 0.4), ty = playerPos.y + 1.55 + dir.y * (s * 0.4), tz = playerPos.z + dir.z * (s * 0.4);
-          const b = getBlockAt(Math.round(tx), Math.round(ty), Math.round(tz));
-          if (b && (b.type === 'water' || b.type === 'saltwater' || b.type === 'lava')) {
-            bx = tx; by = Math.round(ty) + 0.55; bz = tz; break;
-          }
-          if (Math.abs(tx) > 500 || Math.abs(tz) > 500) { bx = tx; by = ty; bz = tz; break; }
-        }
-        localBobberMesh = new THREE.Group();
-        const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-        bTop.position.y = 0.35;
-        localBobberMesh.add(bBot, bTop);
-        localBobberMesh.position.set(bx, by, bz);
-        localBobberMesh.userData = { baseY: by, wakeAngle: Math.random() * 6.28, wakeDist: 5.5 };
-        scene.add(localBobberMesh);
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
+        showToast('🎣 Снасть смотана');
+        return;
       }
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cast_bobber', gear: id, dx: dir.x, dy: dir.y, dz: dir.z }));
-      showToast(`🎣 Заброс: ${item.name}`);
+
+      // Ищем точку воды/океана/лавы по лучу взгляда
+      let bx = playerPos.x + dir.x * 6, by = playerPos.y + 1.0, bz = playerPos.z + dir.z * 6;
+      let hitLiquid = null, hitY = -4;
+      for (let s = 2; s < 55; s++) {
+        const tx = playerPos.x + dir.x * (s * 0.4), ty = playerPos.y + 1.55 + dir.y * (s * 0.4), tz = playerPos.z + dir.z * (s * 0.4);
+        const b = getBlockAt(Math.round(tx), Math.round(ty), Math.round(tz));
+        if (b && (b.type === 'water' || b.type === 'saltwater' || b.type === 'lava')) {
+          bx = tx; hitY = Math.round(ty); by = hitY + 0.55; bz = tz;
+          hitLiquid = b.type === 'water' ? 'freshwater' : b.type;
+          break;
+        }
+        if (Math.abs(tx) > 500 || Math.abs(tz) > 500) { bx = tx; by = ty; bz = tz; hitLiquid = 'void'; break; }
+      }
+      if (!hitLiquid) { showToast('⚠️ Наведите прицел на воду, океан, лаву или пустоту!'); return; }
+
+      // Считаем реальную глубину в блоках воды под поплавком!
+      let realDepth = 1;
+      for (let dy = 0; dy > -45; dy--) {
+        const wb = getBlockAt(Math.round(bx), hitY + dy, Math.round(bz));
+        if (wb && (wb.type === 'water' || wb.type === 'saltwater' || wb.type === 'lava')) realDepth++;
+        else if (hitLiquid === 'void' && dy > -18) realDepth++;
+        else break;
+      }
+
+      const pool = BESTIARY_CATALOG.filter(f => f.at(2) === hitLiquid);
+      const picked = pool.at(Math.floor(Math.random() * pool.length)) || ['cube_crucian', 'Карась-кубик', 'freshwater', 'common'];
+      const gearCfg = {
+        wooden_rod: { name: 'Деревянная удочка', type: 'rod', control: 0.25, prog: 1.0 },
+        iron_rod: { name: 'Железная удочка', type: 'rod', control: 0.35, prog: 1.25 },
+        steel_rod: { name: 'Стальная удочка', type: 'rod', control: 0.45, prog: 1.5 },
+        void_weaver_rod: { name: 'Удочка Пустоты', type: 'rod', control: 0.55, prog: 1.8 },
+        steel_harpoon: { name: 'Стальной гарпун', type: 'harpoon', control: 0.4, prog: 1.4 },
+        halibut_harpoon: { name: 'Халибут Гарпун', type: 'harpoon', control: 0.65, prog: 2.2 }
+      }[id] || { name: item.name, type: 'rod', control: 0.3, prog: 1.0 };
+      const catchObj = {
+        fish: { id: picked.at(0), name: picked.at(1), biome: hitLiquid, rarity: picked.at(3), mech: picked.at(3) === 'apex' || picked.at(3) === 'exotic' ? ['bite_control_loss', 'minus_progress'] : [] },
+        mutation: { name: '' },
+        weight: +(0.5 + Math.random() * 14).toFixed(2)
+      };
+
+      // Если это гарпун — запускаем 2D-мини-игру погружения МОМЕНТАЛЬНО!
+      if (gearCfg.type === 'harpoon') {
+        document.exitPointerLock();
+        startFishingMinigame(gearCfg, catchObj, Math.max(4, realDepth));
+        return;
+      }
+
+      // Если удочка — кидаем поплавок с пузырьками, а через 2.5 сек стартует поклёвка!
+      localBobberMesh = new THREE.Group();
+      const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+      const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      bTop.position.y = 0.35;
+      localBobberMesh.add(bBot, bTop);
+      localBobberMesh.position.set(bx, by, bz);
+      localBobberMesh.userData = { baseY: by, wakeAngle: Math.random() * 6.28, wakeDist: 5.5, biteTimer: 2.4, gearCfg, catchObj, realDepth };
+      scene.add(localBobberMesh);
+      showToast(`🎣 Заброс: ${item.name} — ждём поклёвку...`);
       return;
     }
+
 
     const hit = getAimHit(); if (!hit) return;
     const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
@@ -1221,6 +1267,13 @@ function initGame() {
     if (localBobberMesh) {
       const ud = localBobberMesh.userData;
       localBobberMesh.position.y = ud.baseY + Math.sin(now * 0.006) * 0.08;
+            if (ud.biteTimer > 0) {
+        ud.biteTimer -= dt;
+        if (ud.biteTimer <= 0 && !fishingState) {
+          document.exitPointerLock();
+          startFishingMinigame(ud.gearCfg, ud.catchObj, ud.realDepth);
+        }
+      }
       const tipPos = new THREE.Vector3();
       (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
       const dist = tipPos.distanceTo(localBobberMesh.position);
