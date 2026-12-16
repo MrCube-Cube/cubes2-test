@@ -59,13 +59,20 @@ function buildCharacterMesh(app, scale = 1.0) {
   bodyPivot.add(torso);
 
   if (chestVal > 0.01) {
-    const cH = torsoH * 0.42;
-    const cD = chestVal * 0.95 + 0.14;
-    const bust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.99, cH, cD), shirtM);
-    bust.position.set(0, torsoH * 0.65, -torsoD / 2 - (cD - 0.14) * 0.35);
-    bust.rotation.x = 0.52;
+    const cH = torsoH * 0.36;
+    const cD = chestVal * 0.9;
+    const bGeo = new THREE.BoxGeometry(torsoW * 0.98, cH, cD);
+    const pos = bGeo.attributes.position;
+    const drop = Math.tan(0.52) * cD;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getZ(i) < 0) pos.setY(i, pos.getY(i) - drop);
+    }
+    bGeo.computeVertexNormals();
+    const bust = new THREE.Mesh(bGeo, shirtM);
+    bust.position.set(0, torsoH * 0.68, -torsoD / 2 - cD / 2 + 0.01);
     bodyPivot.add(bust);
   }
+
 
 
   const armH = 0.72 * ah, armW = 0.20 * aw, armD = 0.22 * ad;
