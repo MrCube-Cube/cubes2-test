@@ -158,14 +158,18 @@ function initGame() {
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'glass', 'slime', 'balloon']);
   const faceGeoCache = {};
-  function getCulledBoxGeometry(mask) {
+   function getCulledBoxGeometry(mask) {
     if (faceGeoCache[mask]) return faceGeoCache[mask];
     const g = new THREE.BoxGeometry(1, 1, 1);
+    const origIdx = g.index.array;
     const keepIdx = [];
+    g.clearGroups();
     for (let f = 0; f < 6; f++) {
       if (mask & (1 << f)) {
+        const start = keepIdx.length;
         const base = f * 6;
-        for (let i = 0; i < 6; i++) keepIdx.push(g.index.array[base + i]);
+        for (let i = 0; i < 6; i++) keepIdx.push(origIdx[base + i]);
+        g.addGroup(start, 6, f);
       }
     }
     g.setIndex(keepIdx);
