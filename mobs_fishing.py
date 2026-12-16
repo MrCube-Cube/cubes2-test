@@ -75,10 +75,10 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
 
 
 async def step_fishing(dt, players, broadcast):
-    if players and len(wild_fish) < 20 and random.random() < 0.25:
+    if players and len(wild_fish) < 28 and random.random() < 0.45:
         p = random.choice(list(players.values()))
-        fx = p["x"] + random.uniform(-22, 22)
-        fz = p["z"] + random.uniform(-22, 22)
+        fx = p["x"] + random.uniform(-24, 24)
+        fz = p["z"] + random.uniform(-24, 24)
         if (abs(fx) > 500 or abs(fz) > 500) and p["y"] < 80:
             fy = p["y"] + random.uniform(-6, 6)
             fid = str(random.randint(100000, 999999))
@@ -87,20 +87,21 @@ async def step_fishing(dt, players, broadcast):
                 "biome": "void",
                 "kind": "void_whale" if is_whale else "void_fish",
                 "x": fx, "y": fy, "z": fz,
-                "yaw": random.uniform(0, 6.28), "life": 40.0
+                "yaw": random.uniform(0, 6.28), "life": 45.0
             }
         else:
-            for check_y in range(-3, -14, -1):
+            for check_y in range(-2, -14, -1):
                 med = is_swim_medium(fx, check_y, fz)
-                if med in ("freshwater", "saltwater") and is_swim_medium(fx, check_y + 1, fz) == med:
+                if med in ("freshwater", "saltwater"):
                     fid = str(random.randint(100000, 999999))
                     wild_fish[fid] = {
                         "biome": med,
                         "kind": "ocean_fish" if med == "saltwater" else "river_fish",
-                        "x": fx, "y": float(check_y) - 0.2, "z": fz,
-                        "yaw": random.uniform(0, 6.28), "life": 35.0
+                        "x": fx, "y": float(check_y) - 0.15, "z": fz,
+                        "yaw": random.uniform(0, 6.28), "life": 40.0
                     }
                     break
+
 
     for fid, wf in list(wild_fish.items()):
         wf["life"] -= dt
