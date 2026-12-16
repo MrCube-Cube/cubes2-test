@@ -59,25 +59,14 @@ function buildCharacterMesh(app, scale = 1.0) {
   bodyPivot.add(torso);
 
    if (chestVal > 0.01) {
-    const cH = Math.min(torsoH * 0.72, torsoH * (0.34 + chestVal * 0.36));
-    const cD = chestVal * 0.88;
-    const bGeo = new THREE.BoxGeometry(torsoW * 0.99, cH, cD);
-    const pos = bGeo.attributes.position;
-    const drop = Math.min(cH * 0.55, Math.tan(0.52) * cD);
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getZ(i) < 0) {
-        if (pos.getY(i) > 0) pos.setY(i, pos.getY(i) - drop);
-        else pos.setY(i, pos.getY(i) - drop * 0.35);
-      }
-    }
-    bGeo.computeVertexNormals();
-    const bust = new THREE.Mesh(bGeo, shirtM);
-    bust.position.set(0, torsoH * 0.68 - chestVal * 0.04, -torsoD / 2 - cD / 2 + 0.015);
+    const scale2D = 0.25 + chestVal * 0.65;
+    const cH = torsoH * scale2D;
+    const cD = torsoD * scale2D * 1.15;
+    const bust = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.98, cH, cD), shirtM);
+    bust.rotation.x = 0.52;
+    bust.position.set(0, torsoH * 0.68 - cH * 0.15, -torsoD * 0.42 - cD * 0.22);
     bodyPivot.add(bust);
   }
-
-
-
 
   const armH = 0.72 * ah, armW = 0.20 * aw, armD = 0.22 * ad;
   const armL = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armD), skinM);
