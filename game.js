@@ -145,14 +145,34 @@ function initGame() {
     activeProjectiles.push({ mesh: g, vel: dir.clone().multiplyScalar(speed), life: 1.6 });
   }
 
-  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  const fishingLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf8fafc }));
+  // Объёмная 3D-леска (видно на любом фоне!)
+  const fishingLine = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 1, 6),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
   fishingLine.visible = false;
   fishingLine.frustumCulled = false;
   scene.add(fishingLine);
 
   let swordSwing = 0;
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'glass', 'slime', 'balloon']);
+  const faceGeoCache = {};
+  function getCulledBoxGeometry(mask) {
+    if (faceGeoCache[mask]) return faceGeoCache[mask];
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    const keepIdx = [];
+    for (let f = 0; f < 6; f++) {
+      if (mask & (1 << f)) {
+        const base = f * 6;
+        for (let i = 0; i < 6; i++) keepIdx.push(g.index.array[base + i]);
+      }
+    }
+    g.setIndex(keepIdx);
+    faceGeoCache[mask] = g;
+    return g;
+  }
+
   const worldMods = new Map();
   const blockMeshes = new Map();
   const remotePlayers = new Map();
@@ -174,20 +194,32 @@ function initGame() {
     return getBaseBlock(x, y, z);
   }
 
+  function computeFaceMask(x, y, z, bType) {
+    const isTrans = TRANSPARENT_TYPES.has(bType);
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    let mask = 0;
+    for (let i = 0; i < 6; i++) {
+      const nb = getBlockAt(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
+      if (!nb) {
+        mask |= (1 << i);
+      } else if (!isTrans && TRANSPARENT_TYPES.has(nb.type)) {
+        mask |= (1 << i);
+      } else if (isTrans && nb.type !== bType && TRANSPARENT_TYPES.has(nb.type)) {
+        mask |= (1 << i);
+      }
+    }
+    return mask;
+  }
+
   function makeHarpoonTurretMesh() {
     const g = new THREE.Group();
     const baseM = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
     const darkM = new THREE.MeshLambertMaterial({ color: 0x0f172a });
     const tipM = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), baseM);
-    base.position.y = -0.28;
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.52), baseM);
-    stand.position.y = 0.05;
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.85), darkM);
-    barrel.position.set(0, 0.28, -0.1);
-    const spear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 4), tipM);
-    spear.rotation.x = -Math.PI / 2;
-    spear.position.set(0, 0.28, -0.72);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), baseM); base.position.y = -0.28;
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.52), baseM); stand.position.y = 0.05;
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.85), darkM); barrel.position.set(0, 0.28, -0.1);
+    const spear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 4), tipM); spear.rotation.x = -Math.PI / 2; spear.position.set(0, 0.28, -0.72);
     g.add(base, stand, barrel, spear);
     return g;
   }
@@ -200,14 +232,36 @@ function initGame() {
       if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
       return;
     }
+    if (b.type === 'ship_harpoon') {
+      if (!mesh || mesh.userData.bType !== 'ship_harpoon') {
+        if (mesh) scene.remove(mesh);
+        mesh = makeHarpoonTurretMesh();
+        mesh.userData.bType = 'ship_harpoon';
+        scene.add(mesh);
+        blockMeshes.set(k, mesh);
+      }
+      mesh.position.set(x, y, z);
+      mesh.userData.gridPos = { x, y, z };
+      mesh.userData.isRotating = false;
+      applyBlockOrientation(mesh, b.dir || 'N');
+      return;
+    }
+    const mask = computeFaceMask(x, y, z, b.type);
+    if (mask === 0) {
+      if (mesh) { scene.remove(mesh); blockMeshes.delete(k); }
+      return;
+    }
+    const geo = getCulledBoxGeometry(mask);
     if (!mesh || mesh.userData.bType !== b.type) {
       if (mesh) scene.remove(mesh);
-      mesh = (b.type === 'ship_harpoon')
-        ? makeHarpoonTurretMesh()
-        : new THREE.Mesh(boxGeo, getBlockMaterials(b.type));
+      mesh = new THREE.Mesh(geo, getBlockMaterials(b.type));
       mesh.userData.bType = b.type;
+      mesh.userData.mask = mask;
       scene.add(mesh);
       blockMeshes.set(k, mesh);
+    } else if (mesh.userData.mask !== mask) {
+      mesh.geometry = geo;
+      mesh.userData.mask = mask;
     }
     mesh.position.set(x, y, z);
     mesh.userData.gridPos = { x, y, z };
@@ -215,17 +269,10 @@ function initGame() {
     applyBlockOrientation(mesh, b.dir || 'N');
   }
 
-  function revealNeighbors(x, y, z) {
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          if (dx === 0 && dy === 0 && dz === 0) continue;
-          const nx = x + dx, ny = y + dy, nz = z + dz;
-          syncBlockMesh(nx, ny, nz);
-          const m = blockMeshes.get(`${nx},${ny},${nz}`);
-          if (m) m.userData.keep = true;
-        }
-      }
+  function updateNeighborsFaceCulling(x, y, z) {
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (let i = 0; i < 6; i++) {
+      syncBlockMesh(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
     }
   }
 
@@ -239,9 +286,9 @@ function initGame() {
     const px = Math.round(playerPos.x), pz = Math.round(playerPos.z);
 
     blockMeshes.forEach((m, k) => {
-      if (worldMods.has(k) || m.userData.keep) return;
+      if (worldMods.has(k)) return;
       const gp = m.userData.gridPos;
-      if (!gp || Math.abs(gp.x - px) > rad + 5 || Math.abs(gp.z - pz) > rad + 5) {
+      if (!gp || Math.abs(gp.x - px) > rad + 4 || Math.abs(gp.z - pz) > rad + 4) {
         scene.remove(m);
         blockMeshes.delete(k);
       }
@@ -252,28 +299,17 @@ function initGame() {
       for (let z = pz - rad; z <= pz + rad; z++) {
         if (Math.abs(z) > 500) continue;
         const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-        if (edgeDist > 410) {
-          const bh = calcTerrainH(x, z);
-          for (let wy = bh + 1; wy <= -2; wy++) {
-            if (!blockMeshes.has(`${x},${wy},${z}`) && !worldMods.has(`${x},${wy},${z}`)) syncBlockMesh(x, wy, z);
-          }
-          if (!blockMeshes.has(`${x},${bh},${z}`) && !worldMods.has(`${x},${bh},${z}`)) syncBlockMesh(x, bh, z);
-          continue;
-        }
         const h = calcTerrainH(x, z);
-        if (h <= -4) {
-          for (let wy = h + 1; wy <= -5; wy++) {
-            if (!blockMeshes.has(`${x},${wy},${z}`) && !worldMods.has(`${x},${wy},${z}`)) syncBlockMesh(x, wy, z);
-          }
-        }
+        const topWater = edgeDist > 410 ? -2 : (h <= -4 ? -4 : -999);
+        const topY = Math.max(h, topWater);
         const minN = Math.min(
-          calcTerrainH(x + 1, z), calcTerrainH(x - 1, z), calcTerrainH(x, z + 1), calcTerrainH(x, z - 1),
-          calcTerrainH(x + 1, z + 1), calcTerrainH(x - 1, z - 1), calcTerrainH(x + 1, z - 1), calcTerrainH(x - 1, z + 1)
+          calcTerrainH(x + 1, z), calcTerrainH(x - 1, z),
+          calcTerrainH(x, z + 1), calcTerrainH(x, z - 1)
         );
-        const yFrom = Math.min(h, minN + 1);
-        for (let y = yFrom; y <= h; y++) {
+        const yFrom = Math.min(h, minN);
+        for (let y = yFrom; y <= topY; y++) {
           const k = `${x},${y},${z}`;
-          if (!blockMeshes.has(k) && !worldMods.has(k)) syncBlockMesh(x, y, z);
+          if (!worldMods.has(k)) syncBlockMesh(x, y, z);
         }
       }
     }
@@ -327,6 +363,7 @@ function initGame() {
     prevPitch = Math.max(-1.0, Math.min(1.0, prevPitch + (e.clientY - prevLastY) * 0.015));
     prevLastX = e.clientX; prevLastY = e.clientY;
   });
+
 
   let activeAccSlot = 0;
   const accSlotsData = [
@@ -387,6 +424,7 @@ function initGame() {
   });
   document.getElementById('open-bestiary-btn').onclick = () => { document.exitPointerLock(); renderBestiary('all'); document.getElementById('bestiary-modal').style.display = 'flex'; };
   document.getElementById('close-bestiary-btn').onclick = () => { document.getElementById('bestiary-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+
 
   function applySavedCharacterData(saved) {
     if (!saved) return;
@@ -461,6 +499,7 @@ function initGame() {
     }
   }
 
+
   function updateFishingMinigame(dt) {
     if (!fishingState) return;
     const st = fishingState;
@@ -531,6 +570,7 @@ function initGame() {
     else if (st.progress <= 0.0) stopFishingMinigame(false);
   }
 
+
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -551,15 +591,20 @@ function initGame() {
         worldMods.clear(); blockMeshes.forEach(m => scene.remove(m)); blockMeshes.clear(); lastChunkKey = '';
         Object.entries(msg.mods || {}).forEach(entry => {
           const k = entry.at(0), v = entry.at(1); worldMods.set(k, v);
-          const p = k.split(',').map(Number); syncBlockMesh(p.at(0), p.at(1), p.at(2));
-          if (v === null) revealNeighbors(p.at(0), p.at(1), p.at(2));
+          const p = k.split(',').map(Number);
+          syncBlockMesh(p.at(0), p.at(1), p.at(2));
+          updateNeighborsFaceCulling(p.at(0), p.at(1), p.at(2));
         });
         if (msg.players) { remotePlayers.forEach(rp => scene.remove(rp.mesh)); remotePlayers.clear(); Object.values(msg.players).forEach(pl => upsertRemotePlayer(pl, false)); }
         updateTerrainAroundPlayer();
       } else if (msg.type === 'block_set') {
-        worldMods.set(`${msg.x},${msg.y},${msg.z}`, { type: msg.block, dir: msg.dir || 'N' }); syncBlockMesh(msg.x, msg.y, msg.z);
+        worldMods.set(`${msg.x},${msg.y},${msg.z}`, { type: msg.block, dir: msg.dir || 'N' });
+        syncBlockMesh(msg.x, msg.y, msg.z);
+        updateNeighborsFaceCulling(msg.x, msg.y, msg.z);
       } else if (msg.type === 'block_remove') {
-        worldMods.set(`${msg.x},${msg.y},${msg.z}`, null); syncBlockMesh(msg.x, msg.y, msg.z); revealNeighbors(msg.x, msg.y, msg.z);
+        worldMods.set(`${msg.x},${msg.y},${msg.z}`, null);
+        syncBlockMesh(msg.x, msg.y, msg.z);
+        updateNeighborsFaceCulling(msg.x, msg.y, msg.z);
         if (seatedPos && seatedPos.x === msg.x && seatedPos.y === msg.y && seatedPos.z === msg.z) { seatedPos = null; lastDriveSend = ''; showToast('Руль разрушен!'); }
       } else if (msg.type === 'veh_sync') {
         let carried = false;
@@ -578,10 +623,10 @@ function initGame() {
           if (!carried && !seatedPos && Math.abs(playerPos.x - bx) < 0.8 && Math.abs(playerPos.z - bz) < 0.8 && Math.abs(playerPos.y - (by + 0.5)) < 0.75) {
             carried = true; playerPos.x += msg.dx; playerPos.y = by + 0.52 + msg.dy; playerPos.z += msg.dz; playerVel.y = 0; onGround = true;
           }
-          worldMods.set(k, null); syncBlockMesh(bx, by, bz); revealNeighbors(bx, by, bz);
+          worldMods.set(k, null); syncBlockMesh(bx, by, bz); updateNeighborsFaceCulling(bx, by, bz);
         });
         Object.entries(msg.new_blocks || {}).forEach(entry => {
-          const k = entry.at(0), v = entry.at(1); worldMods.set(k, v); const p = k.split(',').map(Number); syncBlockMesh(p.at(0), p.at(1), p.at(2));
+          const k = entry.at(0), v = entry.at(1); worldMods.set(k, v); const p = k.split(',').map(Number); syncBlockMesh(p.at(0), p.at(1), p.at(2)); updateNeighborsFaceCulling(p.at(0), p.at(1), p.at(2));
         });
         if (seatedPos && msg.driver === selfId && msg.seat) {
           seatedPos = { x: msg.seat.at(0), y: msg.seat.at(1), z: msg.seat.at(2), type: seatedPos.type };
@@ -600,10 +645,13 @@ function initGame() {
               const prx = playerPos.x - b.cx, prz = playerPos.z - b.cz, da = 1.6 * 0.05;
               playerPos.x = b.cx + prx * Math.cos(da) - prz * Math.sin(da);
               playerPos.z = b.cz + prx * Math.sin(da) + prz * Math.cos(da);
-                         yaw -= da;
+              yaw -= da;
             }
           });
         });
+      }
+
+
       } else if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
@@ -663,18 +711,21 @@ function initGame() {
           let bm = bobberMeshes.get(id);
           if (!bm) {
             bm = new THREE.Group();
-            const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-            const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-            bTop.position.y = 0.25;
+            const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+            const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            bTop.position.y = 0.35;
             bm.add(bBot, bTop);
             scene.add(bm); bobberMeshes.set(id, bm);
           }
-          const bobJump = bd.hooked ? Math.sin(performance.now() * 0.03) * 0.22 : Math.sin(performance.now() * 0.005) * 0.06;
+          const bobJump = bd.hooked ? Math.sin(performance.now() * 0.03) * 0.25 : Math.sin(performance.now() * 0.005) * 0.07;
           bm.position.set(bd.x, bd.y + bobJump, bd.z);
           if (id === selfId) {
             const tipPos = new THREE.Vector3();
             (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
-            fishingLine.geometry.setFromPoints([tipPos, bm.position]);
+            const dist = tipPos.distanceTo(bm.position);
+            fishingLine.position.copy(tipPos).lerp(bm.position, 0.5);
+            fishingLine.scale.set(1, Math.max(0.1, dist), 1);
+            fishingLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bm.position.clone().sub(tipPos).normalize());
             fishingLine.visible = true;
           }
         });
@@ -684,6 +735,7 @@ function initGame() {
             scene.remove(m); bobberMeshes.delete(id);
           }
         });
+
         const seenFish = new Set();
         Object.entries(msg.wild_fish || {}).forEach(entry => {
           const id = entry.at(0), fd = entry.at(1); seenFish.add(id);
@@ -750,6 +802,7 @@ function initGame() {
   }
   connectWS();
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
+
   const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
   const playerPos = new THREE.Vector3(0, 18, 0), playerVel = new THREE.Vector3(0, 0, 0);
   let yaw = 0, pitch = 0, onGround = false, isFlying = false, lastSpaceTap = 0, selectedSlot = 0, dirIdx = 0, lavaTimer = 0;
@@ -907,6 +960,7 @@ function initGame() {
       else playerVel.y = 0;
     } else onGround = false;
   }
+
   const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
   scene.add(highlightBox);
@@ -1013,6 +1067,7 @@ function initGame() {
   renderer.domElement.onclick = () => { if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); };
   window.addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)); } });
   window.addEventListener('contextmenu', e => e.preventDefault());
+
   window.addEventListener('mousedown', e => {
     if (e.button === 0) keys.MouseLeft = true;
     if (document.pointerLockElement !== renderer.domElement) return;
@@ -1111,7 +1166,7 @@ function initGame() {
       const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
       const b = getBlockAt(gp.x, gp.y, gp.z); if (!b) return;
       if (b.type === 'seat' || b.type === 'seat2') { seatedPos = { x: gp.x, y: gp.y, z: gp.z, type: b.type }; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z })); }
-           else if (b.type === 'ship_harpoon') {
+      else if (b.type === 'ship_harpoon') {
         const dVec = DIR_VECS[b.dir || 'N'] || DIR_VECS.N;
         const vDir = new THREE.Vector3(dVec.at(0), dVec.at(1), dVec.at(2));
         fire3DProjectile(new THREE.Vector3(gp.x, gp.y + 0.35, gp.z), vDir, 38, 0x38bdf8, true);
@@ -1164,7 +1219,12 @@ function initGame() {
       }
     });
     const hit = getAimHit();
-    if (hit) { highlightBox.visible = true; highlightBox.position.copy(hit.object.position); } else { highlightBox.visible = false; }
+    if (hit) {
+      highlightBox.visible = true;
+      highlightBox.position.copy(hit.object.position);
+    } else {
+      highlightBox.visible = false;
+    }
     if ((syncT += dt) > 0.08 && ws && ws.readyState === 1) {
       syncT = 0;
       const heldItem = (hotbar.at(selectedSlot) && hotbar.at(selectedSlot).id) || '';
