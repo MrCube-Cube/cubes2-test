@@ -660,7 +660,6 @@ function initGame() {
             }
           });
         });
-      }
 
       } else if (msg.type === 'mobs') {
         const seen = new Set();
