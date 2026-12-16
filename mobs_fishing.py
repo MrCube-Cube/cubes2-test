@@ -41,10 +41,10 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
     if pid in bobbers:
         bobbers.pop(pid, None)
         return None
-    land_x, land_y, land_z = p["x"] + dx * 6.0, p["y"] + 1.5 + dy * 6.0, p["z"] + dz * 6.0
+    land_x, land_y, land_z = p["x"] + dx * 6.0, p["y"] + 1.2 + dy * 6.0, p["z"] + dz * 6.0
     found_biome = None
-    for step in range(2, 48):
-        dist = step * 0.5
+    for step in range(2, 56):
+        dist = step * 0.4
         tx = p["x"] + dx * dist
         ty = p["y"] + 1.55 + dy * dist
         tz = p["z"] + dz * dist
@@ -52,12 +52,13 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
             land_x, land_y, land_z = tx, ty, tz
             found_biome = "void"
             break
-        b = get_block(round(tx), round(ty), round(tz))
-        if b and b.get("type") in ("water", "saltwater", "lava"):
-            land_x, land_y, land_z = tx, float(round(ty)) + 0.65, tz
-            found_biome = "freshwater" if b["type"] == "water" else b["type"]
-            break
-        elif b is not None:
+        for off_y in (0, 1, -1):
+            b = get_block(round(tx), round(ty) + off_y, round(tz))
+            if b and b.get("type") in ("water", "saltwater", "lava"):
+                land_x, land_y, land_z = tx, float(round(ty) + off_y) + 0.65, tz
+                found_biome = "freshwater" if b["type"] == "water" else b["type"]
+                break
+        if found_biome:
             break
     bobbers[pid] = {
         "owner": pid,
@@ -65,12 +66,13 @@ def cast_bobber(pid, p, gear_id, dx, dy, dz):
         "x": land_x,
         "y": land_y,
         "z": land_z,
-        "landed": found_biome is not None,
-        "biome": found_biome or "void",
+        "landed": True,
+        "biome": found_biome or "freshwater",
         "wait_t": random.uniform(1.5, 2.8),
         "hooked": None
     }
     return bobbers[pid]
+
 
 async def step_fishing(dt, players, broadcast):
     if players and len(wild_fish) < 20 and random.random() < 0.25:
