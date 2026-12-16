@@ -18,47 +18,36 @@ def is_lava_zone(x, z):
     return math.sin(x * 0.014 + z * 0.014) > 0.72
 
 def calc_terrain_h(x, z):
-    edge_dist = max(abs(x), abs(z))
-    if edge_dist > 410:
-        t = min(1.0, (edge_dist - 410) / 55.0)
-        wave = math.sin(x * 0.04) * 2 + math.cos(z * 0.04) * 2
-        return int(-10 * t + wave * (1.0 - t * 0.5))
-
+    # Плавная континентальная карта: материки + глубокие естественные океаны и острова
+    continent = math.sin(x * 0.0045) * 9.0 + math.cos(z * 0.0045) * 9.0
     ridge = abs(math.sin(x * 0.018) * math.cos(z * 0.018))
-    hills = math.sin(x * 0.032) * 8 + math.cos(z * 0.032) * 8
-    mountains = (ridge ** 2) * 36
-    return int(hills + mountains)
+    hills = math.sin(x * 0.032) * 5.0 + math.cos(z * 0.032) * 5.0
+    mountains = (ridge ** 2) * 32.0 if continent > -2.0 else (ridge ** 2) * 8.0
+    # В центре спавна (0, 0) гарантируем сушу
+    spawn_safe = max(0.0, 1.0 - math.hypot(x, z) / 60.0) * 10.0
+    return int(continent + hills + mountains + spawn_safe)
 
 def get_base_block(x, y, z):
-    edge_dist = max(abs(x), abs(z))
-    if edge_dist > 500:
+    if abs(x) > 500 or abs(z) > 500 or y < -500:
         return None
     h = calc_terrain_h(x, z)
-    if y < -500:
-        return None
-
-    if edge_dist > 410:
-        if y > -2:
-            return None
-        if y > h:
-            return {"type": "saltwater", "dir": "N"}
-        if y >= h - 2:
-            return {"type": "sand", "dir": "N"}
-        return {"type": "stone", "dir": "N"}
 
     if h <= -4 and y <= -4 and y > h:
-        liq = "lava" if is_lava_zone(x, z) else "water"
-        return {"type": liq, "dir": "N"}
+        if is_lava_zone(x, z) and h >= -8:
+            return {"type": "lava", "dir": "N"}
+        # Глубокие впадины (h <= -8) — солёный океан, мелководье и озёра — пресная вода
+        return {"type": "saltwater" if h <= -8 else "water", "dir": "N"}
 
     if y > h:
         return None
     if y == h:
         if h <= -3:
-            return {"type": "stone" if is_lava_zone(x, z) else "sand", "dir": "N"}
+            return {"type": "stone" if (is_lava_zone(x, z) and h >= -8) else "sand", "dir": "N"}
         return {"type": "stone" if h > 22 else "grass", "dir": "N"}
     if y >= h - 3 and h <= 22:
         return {"type": "dirt", "dir": "N"}
     return {"type": "stone", "dir": "N"}
+
 
 def get_block(x, y, z):
     k = key_str(x, y, z)
