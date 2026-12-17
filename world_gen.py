@@ -30,19 +30,20 @@ def calc_terrain_h(x, z):
 def get_base_block(x, y, z):
     if abs(x) > 500 or abs(z) > 500 or y < -500:
         return None
+    continent = math.sin(x * 0.0045) * 9.0 + math.cos(z * 0.0045) * 9.0
+    is_ocean = (continent < -4.5)
     h = calc_terrain_h(x, z)
 
     if h <= -4 and y <= -4 and y > h:
-        if is_lava_zone(x, z) and h >= -8:
-            return {"type": "lava", "dir": "N"}
-        # Глубокие впадины (h <= -8) — солёный океан, мелководье и озёра — пресная вода
-        return {"type": "saltwater" if h <= -8 else "water", "dir": "N"}
+        if is_ocean:
+            return {"type": "saltwater", "dir": "N"}
+        return {"type": "lava" if is_lava_zone(x, z) else "water", "dir": "N"}
 
     if y > h:
         return None
     if y == h:
         if h <= -3:
-            return {"type": "stone" if (is_lava_zone(x, z) and h >= -8) else "sand", "dir": "N"}
+            return {"type": "stone" if (not is_ocean and is_lava_zone(x, z)) else "sand", "dir": "N"}
         return {"type": "stone" if h > 22 else "grass", "dir": "N"}
     if y >= h - 3 and h <= 22:
         return {"type": "dirt", "dir": "N"}
