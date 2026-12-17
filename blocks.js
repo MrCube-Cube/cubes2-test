@@ -186,15 +186,17 @@ function calcTerrainH(x, z) {
 
 function getBaseBlock(x, y, z) {
   if (Math.abs(x) > 500 || Math.abs(z) > 500 || y < -500) return null;
+  const continent = Math.sin(x * 0.0045) * 9.0 + Math.cos(z * 0.0045) * 9.0;
+  const isOcean = (continent < -4.5);
   const h = calcTerrainH(x, z);
 
   if (h <= -4 && y <= -4 && y > h) {
-    if (isLavaZone(x, z) && h >= -8) return { type: 'lava', dir: 'N' };
-    return { type: h <= -8 ? 'saltwater' : 'water', dir: 'N' };
+    if (isOcean) return { type: 'saltwater', dir: 'N' };
+    return { type: isLavaZone(x, z) ? 'lava' : 'water', dir: 'N' };
   }
   if (y > h) return null;
   if (y == h) {
-    if (h <= -3) return { type: (isLavaZone(x, z) && h >= -8) ? 'stone' : 'sand', dir: 'N' };
+    if (h <= -3) return { type: (!isOcean && isLavaZone(x, z)) ? 'stone' : 'sand', dir: 'N' };
     return { type: h > 22 ? 'stone' : 'grass', dir: 'N' };
   }
   if (y >= h - 3 && h <= 22) return { type: 'dirt', dir: 'N' };
