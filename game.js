@@ -1247,10 +1247,7 @@ function initGame() {
   mobHud.id = 'mobile-hud';
   mobHud.style.cssText = `display:${mobileMode ? 'block' : 'none'};position:fixed;inset:0;pointer-events:none;z-index:15;`;
   mobHud.innerHTML = '<div id="mob-edit-bar" style="display:none;position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:10px;padding:8px 14px;pointer-events:auto;align-items:center;gap:10px;color:#fff;font-size:12px;"><span>Перетащи кнопки • Размер:</span><input type="range" id="mob-btn-scale" min="0.6" max="1.8" step="0.05" value="1.0" style="width:110px;"><button id="mob-edit-done" class="top-btn" style="background:#22c55e;">✅ Сохранить</button></div>' +
-    '<div class="mob-btn" data-mkey="KeyW" style="left:74px;bottom:146px;">⬆️</div>' +
-    '<div class="mob-btn" data-mkey="KeyS" style="left:74px;bottom:34px;">⬇️</div>' +
-    '<div class="mob-btn" data-mkey="KeyA" style="left:18px;bottom:90px;">⬅️</div>' +
-    '<div class="mob-btn" data-mkey="KeyD" style="left:130px;bottom:90px;">➡️</div>' +
+    '<div id="mob-joy-base" class="mob-btn" style="left:28px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(15,23,42,0.45);border:2px solid rgba(56,189,248,0.65);"><div id="mob-joy-knob" style="width:48px;height:48px;border-radius:50%;background:rgba(56,189,248,0.85);border:2px solid #fff;pointer-events:none;transition:transform 0.04s;"></div></div>' +
     '<div class="mob-btn" data-mkey="Space" style="right:24px;bottom:34px;background:rgba(34,197,94,0.7);">⏫</div>' +
     '<div class="mob-btn" data-mkey="KeyC" style="right:96px;bottom:34px;background:rgba(100,116,139,0.7);">⏬</div>' +
     '<div class="mob-btn" data-mact="lmb" style="right:96px;bottom:98px;background:rgba(239,68,68,0.78);">⛏️</div>' +
@@ -1258,6 +1255,41 @@ function initGame() {
     '<div class="mob-btn" data-mkey="KeyE" style="right:96px;bottom:162px;background:rgba(245,158,11,0.78);">E</div>' +
     '<div class="mob-btn" data-mkey="KeyR" style="right:24px;bottom:162px;background:rgba(168,85,247,0.78);">R</div>';
   document.body.appendChild(mobHud);
+  const joyBase = document.getElementById('mob-joy-base');
+  const joyKnob = document.getElementById('mob-joy-knob');
+  let joyPointerId = null;
+  if (joyBase && joyKnob) {
+    const updateJoy = ev => {
+      const r = joyBase.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const maxR = r.width * 0.38;
+      let dx = ev.clientX - cx, dy = ev.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxR; joyY = dy / maxR;
+      keys.KeyA = joyX < -0.35; keys.KeyD = joyX > 0.35;
+      keys.KeyW = joyY < -0.35; keys.KeyS = joyY > 0.35;
+    };
+    joyBase.addEventListener('pointerdown', ev => {
+      if (mobileEditMode) return;
+      ev.stopPropagation();
+      joyPointerId = ev.pointerId;
+      updateJoy(ev);
+    });
+    window.addEventListener('pointermove', ev => {
+      if (joyPointerId !== null && ev.pointerId === joyPointerId && !mobileEditMode) updateJoy(ev);
+    });
+    const resetJoy = ev => {
+      if (joyPointerId !== null && ev.pointerId === joyPointerId) {
+        joyPointerId = null; joyX = 0; joyY = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+        keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false;
+      }
+    };
+    window.addEventListener('pointerup', resetJoy);
+    window.addEventListener('pointercancel', resetJoy);
+  }
 
   const mobStyle = document.createElement('style');
   mobStyle.textContent = '.mob-btn{position:fixed;width:54px;height:54px;border-radius:14px;background:rgba(15,23,42,0.68);border:2px solid rgba(255,255,255,0.45);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none;touch-action:none;transform-origin:center;}';
