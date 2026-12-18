@@ -156,7 +156,7 @@ function initGame() {
   const waterParticles = new Array(0);
 
   let swordSwing = 0;
-  const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'glass', 'slime', 'balloon']);
+  const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'lava', 'lamp', 'ship_harpoon', 'glass', 'slime', 'balloon']);
   const faceGeoCache = {};
   function getCulledBoxGeometry(mask) {
     if (faceGeoCache[mask]) return faceGeoCache[mask];
@@ -197,15 +197,15 @@ function initGame() {
     if (worldMods.has(k)) return worldMods.get(k);
     return getBaseBlock(x, y, z);
   }
-  function computeFaceMask(x, y, z, bType) {
-    const isTrans = TRANSPARENT_TYPES.has(bType);
+   function computeFaceMask(x, y, z, bType) {
+    const isWater = (bType === 'water' || bType === 'saltwater');
     const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
     let mask = 0;
     for (let i = 0; i < 6; i++) {
       const nb = getBlockAt(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
       if (!nb) mask |= (1 << i);
-      else if (!isTrans && TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
-      else if (isTrans && nb.type !== bType && TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
+      else if (isWater && (nb.type === 'water' || nb.type === 'saltwater')) continue;
+      else if (TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
     }
     return mask;
   }
