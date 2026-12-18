@@ -599,6 +599,9 @@ function initGame() {
         });
         if (msg.players) { remotePlayers.forEach(rp => scene.remove(rp.mesh)); remotePlayers.clear(); Object.values(msg.players).forEach(pl => upsertRemotePlayer(pl, false)); }
         updateTerrainAroundPlayer();
+        while (boxCollides(playerPos.x, playerPos.y, playerPos.z) && playerPos.y < 120) {
+          playerPos.y += 1.0;
+        }
       } else if (msg.type === 'block_set') {
         worldMods.set(`${msg.x},${msg.y},${msg.z}`, { type: msg.block, dir: msg.dir || 'N' });
         syncBlockMesh(msg.x, msg.y, msg.z);
