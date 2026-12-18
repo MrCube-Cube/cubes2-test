@@ -1223,7 +1223,13 @@ function initGame() {
       const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
       const b = getBlockAt(gp.x, gp.y, gp.z); if (!b) return;
       if (b.type === 'seat' || b.type === 'seat2') { seatedPos = { x: gp.x, y: gp.y, z: gp.z, type: b.type }; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'interact', x: gp.x, y: gp.y, z: gp.z })); }
-      else if (b.type === 'ship_harpoon') {
+           else if (b.type === 'ship_harpoon') {
+        const nowT = performance.now();
+        if (b._cd && nowT < b._cd) {
+          showToast(`⏳ Перезарядка гарпуна: ${((b._cd - nowT) / 1000).toFixed(1)} с`);
+          return;
+        }
+        b._cd = nowT + 1500;
         const dVec = DIR_VECS[b.dir || 'N'] || DIR_VECS.N;
         const vDir = new THREE.Vector3(dVec.at(0), dVec.at(1), dVec.at(2));
         fire3DProjectile(new THREE.Vector3(gp.x, gp.y + 0.35, gp.z), vDir, 38, 0x38bdf8, true);
