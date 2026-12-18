@@ -870,7 +870,8 @@ function initGame() {
           if (isSolid(bx, by, bz)) return true;
     return false;
   }
-
+  
+  let joyX = 0, joyY = 0;
   let lastDriveSend = '';
   function updatePhysics(dt, now) {
     if (fishingState) return;
