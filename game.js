@@ -932,9 +932,12 @@ function initGame() {
     let spd = 6.5 * playerStats.speed * (isSprinting ? 1.55 : 1.0) * (inWater ? 0.55 : 1.0) * (isGliding ? 1.45 : 1.0);
     const under = getBlockAt(Math.round(playerPos.x), Math.round(playerPos.y - 0.55), Math.round(playerPos.z));
     if (under && under.type === 'boost') spd *= 2.2;
-
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), move = new THREE.Vector3();
-    if (keys.KeyW) move.add(forward); if (keys.KeyS) move.sub(forward); if (keys.KeyD) move.add(right); if (keys.KeyA) move.sub(right);
+    const fVal = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joyY;
+    const rVal = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joyX;
+    if (Math.abs(fVal) > 0.05) move.addScaledVector(forward, fVal);
+    if (Math.abs(rVal) > 0.05) move.addScaledVector(right, rVal);
+    if (Math.hypot(joyX, joyY) > 0.85) spd *= 1.55;
     if (move.lengthSq() > 0) move.normalize().multiplyScalar(spd);
     if (under && under.type === 'conveyor') { const cv = DIR_VECS[under.dir || 'N'] || DIR_VECS.N; move.x += cv.at(0) * 4.5; move.z += cv.at(2) * 4.5; }
 
