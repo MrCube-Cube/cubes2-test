@@ -85,7 +85,6 @@ function initGame() {
   handHarpoon.position.set(0.55, -0.42, -0.78);
   handHarpoon.rotation.set(-0.75, -0.15, 0.1);
   handHarpoon.visible = false;
-
   const handFishSword = new THREE.Group();
   const fsBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
   const fsBelly = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.68), new THREE.MeshLambertMaterial({ color: 0xe0f2fe }));
@@ -157,7 +156,6 @@ function initGame() {
   const waterParticles = new Array(0);
 
   let swordSwing = 0;
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'glass', 'slime', 'balloon']);
   const faceGeoCache = {};
   function getCulledBoxGeometry(mask) {
@@ -199,20 +197,15 @@ function initGame() {
     if (worldMods.has(k)) return worldMods.get(k);
     return getBaseBlock(x, y, z);
   }
-
   function computeFaceMask(x, y, z, bType) {
     const isTrans = TRANSPARENT_TYPES.has(bType);
     const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
     let mask = 0;
     for (let i = 0; i < 6; i++) {
       const nb = getBlockAt(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
-      if (!nb) {
-        mask |= (1 << i);
-      } else if (!isTrans && TRANSPARENT_TYPES.has(nb.type)) {
-        mask |= (1 << i);
-      } else if (isTrans && nb.type !== bType && TRANSPARENT_TYPES.has(nb.type)) {
-        mask |= (1 << i);
-      }
+      if (!nb) mask |= (1 << i);
+      else if (!isTrans && TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
+      else if (isTrans && nb.type !== bType && TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
     }
     return mask;
   }
@@ -277,9 +270,7 @@ function initGame() {
 
   function updateNeighborsFaceCulling(x, y, z) {
     const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-    for (let i = 0; i < 6; i++) {
-      syncBlockMesh(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
-    }
+    for (let i = 0; i < 6; i++) syncBlockMesh(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
   }
 
   let lastChunkKey = '';
@@ -304,15 +295,16 @@ function initGame() {
       if (Math.abs(x) > 500) continue;
       for (let z = pz - rad; z <= pz + rad; z++) {
         if (Math.abs(z) > 500) continue;
-        const edgeDist = Math.max(Math.abs(x), Math.abs(z));
         const h = calcTerrainH(x, z);
-        const topWater = edgeDist > 410 ? -2 : (h <= -4 ? -4 : -999);
+        const topWater = h <= -4 ? -4 : -999;
         const topY = Math.max(h, topWater);
         const minN = Math.min(
           calcTerrainH(x + 1, z), calcTerrainH(x - 1, z),
-          calcTerrainH(x, z + 1), calcTerrainH(x, z - 1)
+          calcTerrainH(x, z + 1), calcTerrainH(x, z - 1),
+          calcTerrainH(x + 2, z), calcTerrainH(x - 2, z),
+          calcTerrainH(x, z + 2), calcTerrainH(x, z - 2)
         );
-        const yFrom = Math.min(h, minN);
+        const yFrom = Math.min(h - 2, minN);
         for (let y = yFrom; y <= topY; y++) {
           const k = `${x},${y},${z}`;
           if (!worldMods.has(k)) syncBlockMesh(x, y, z);
@@ -346,7 +338,6 @@ function initGame() {
     scene.add(mesh);
     remotePlayers.set(p.id, { mesh, targetPos: new THREE.Vector3(p.x, p.y, p.z), targetYaw: p.yaw || 0, targetPitch: p.pitch || 0, flying: false, heldItem: '', swing: false, data: p });
   }
-
   const prevBox = document.getElementById('preview-box');
   const prevScene = new THREE.Scene();
   prevScene.background = new THREE.Color(0x1e3a8a);
@@ -428,7 +419,7 @@ function initGame() {
     };
   });
   document.getElementById('open-bestiary-btn').onclick = () => { document.exitPointerLock(); renderBestiary('all'); document.getElementById('bestiary-modal').style.display = 'flex'; };
-  document.getElementById('close-bestiary-btn').onclick = () => { document.getElementById('bestiary-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+  document.getElementById('close-bestiary-btn').onclick = () => { document.getElementById('bestiary-modal').style.display = 'none'; if (!mobileMode) renderer.domElement.requestPointerLock(); };
 
   function applySavedCharacterData(saved) {
     if (!saved) return;
@@ -462,13 +453,9 @@ function initGame() {
   let fishingState = null;
 
   function clearLocalBobber() {
-    if (localBobberMesh) {
-      scene.remove(localBobberMesh);
-      localBobberMesh = null;
-    }
+    if (localBobberMesh) { scene.remove(localBobberMesh); localBobberMesh = null; }
     fishingLine.visible = false;
   }
-
   function startFishingMinigame(gear, catchData, depth = 8) {
     const f = catchData.fish;
     const m = catchData.mutation;
@@ -500,9 +487,9 @@ function initGame() {
     document.getElementById('fishing-ui').style.display = 'none';
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'fish_result', success: !!success }));
     if (!success) showToast('💨 Рыба сорвалась / гарпун ударился о скалу!');
-    else { 
-            const f = st.catchData.fish;
-            const fid = f.id, prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
+    else {
+      const f = st.catchData.fish;
+      const fid = f.id, prev = caughtBestiary[fid] || { count: 0, maxKg: 0 };
       caughtBestiary[fid] = { count: prev.count + 1, maxKg: Math.max(prev.maxKg, st.catchData.weight) };
       saveBestiary();
       showToast(`🏆 Поймано: ${f.name} (${st.catchData.weight} кг)!`);
@@ -536,9 +523,10 @@ function initGame() {
       ctx.fillStyle = '#020617';
       ctx.fillRect(0, 0, 390, 220);
       const rem = st.maxDepth - st.hpDepth;
-      if (rem < 3.0) {
+      if (rem < 4.5) {
         ctx.fillStyle = '#eab308';
-        ctx.fillRect(0, 220 - (3.0 - rem) * 28, 390, 90);
+        const sandTopY = 46 + (rem / 4.5) * 174;
+        ctx.fillRect(0, sandTopY, 390, 220 - sandTopY);
       }
       ctx.fillStyle = '#22d3ee';
       ctx.beginPath(); ctx.moveTo(st.hpX, 46); ctx.lineTo(st.hpX - 10, 22); ctx.lineTo(st.hpX + 10, 22); ctx.fill();
@@ -585,7 +573,6 @@ function initGame() {
     if (st.progress >= 1.0) stopFishingMinigame(true);
     else if (st.progress <= 0.0) stopFishingMinigame(false);
   }
-
   function connectWS() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws`);
@@ -664,7 +651,6 @@ function initGame() {
             }
           });
         });
-
       } else if (msg.type === 'mobs') {
         const seen = new Set();
         Object.entries(msg.mobs || {}).forEach(entry => {
@@ -737,7 +723,6 @@ function initGame() {
         });
         bobberMeshes.forEach((m, id) => { if (!seenBob.has(id)) { scene.remove(m); bobberMeshes.delete(id); } });
 
-
         const seenFish = new Set();
         Object.entries(msg.wild_fish || {}).forEach(entry => {
           const id = entry.at(0), fd = entry.at(1); seenFish.add(id);
@@ -805,9 +790,9 @@ function initGame() {
   connectWS();
   setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":"ping"}'); }, 10000);
 
-
   const playerStats = { hp: 100, maxHp: 100, speed: 1.0, jump: 1.0, scale: 1.0, hasWings: false };
-  const playerPos = new THREE.Vector3(0, 18, 0), playerVel = new THREE.Vector3(0, 0, 0);
+  const spawnGroundY = Math.max(-3, calcTerrainH(0, 0)) + 2;
+  const playerPos = new THREE.Vector3(0, spawnGroundY, 0), playerVel = new THREE.Vector3(0, 0, 0);
   let yaw = 0, pitch = 0, onGround = false, isFlying = false, lastSpaceTap = 0, selectedSlot = 0, dirIdx = 0, lavaTimer = 0;
   const keys = {};
 
@@ -885,6 +870,7 @@ function initGame() {
 
   let lastDriveSend = '';
   function updatePhysics(dt, now) {
+    if (fishingState) return;
     document.getElementById('fly-badge').style.display = isFlying ? 'block' : 'none';
     document.getElementById('drive-badge').style.display = seatedPos ? 'block' : 'none';
     document.getElementById('coords-badge').textContent = `XYZ: ${Math.round(playerPos.x)}, ${Math.round(playerPos.y)}, ${Math.round(playerPos.z)}`;
@@ -932,7 +918,7 @@ function initGame() {
     const inLava = bodyBlock && bodyBlock.type === 'lava';
     if (inLava && (lavaTimer += dt) >= 0.7) {
       lavaTimer = 0; playerStats.hp = Math.max(0, playerStats.hp - 15);
-      if (playerStats.hp === 0) { playerStats.hp = playerStats.maxHp; playerPos.set(0, 18, 0); playerVel.set(0, 0, 0); if (ws && ws.readyState === 1) ws.send('{"type":"respawn"}'); }
+      if (playerStats.hp === 0) { playerStats.hp = playerStats.maxHp; playerPos.set(0, spawnGroundY, 0); playerVel.set(0, 0, 0); if (ws && ws.readyState === 1) ws.send('{"type":"respawn"}'); }
       document.getElementById('hp-bar').style.width = `${(playerStats.hp / playerStats.maxHp) * 100}%`;
       document.getElementById('hp-text').textContent = `HP: ${playerStats.hp} / ${playerStats.maxHp}`;
     }
@@ -963,7 +949,6 @@ function initGame() {
       else playerVel.y = 0;
     } else onGround = false;
   }
-
 
   const raycaster = new THREE.Raycaster(); raycaster.far = 12;
   const highlightBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)), new THREE.LineBasicMaterial({ color: 0xffffff }));
@@ -1026,6 +1011,10 @@ function initGame() {
            document.getElementById('bestiary-modal').style.display !== 'none';
   }
 
+  let mobileMode = localStorage.getItem('cubes2_mobile') === '1';
+  let mobileEditMode = false;
+  let activeMobBtn = null;
+
   document.getElementById('apply-profile-btn').onclick = () => {
     const scl = Math.max(0.4, Math.min(100, parseFloat(document.getElementById('ed-scl').value) || 1.0));
     playerStats.hasWings = accSlotsData.some(s => s.type === 'wings');
@@ -1035,10 +1024,10 @@ function initGame() {
       jump: parseFloat(document.getElementById('ed-jmp').value), scale: scl, appearance: getCurrentAppearance()
     };
     localStorage.setItem('cubes2_character', JSON.stringify(lastProfilePayload));
-    renderInventoryGrid();
-    renderHotbar();
+    renderInventoryGrid(); renderHotbar();
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(lastProfilePayload));
-    document.getElementById('editor-modal').style.display = 'none'; renderer.domElement.requestPointerLock();
+    document.getElementById('editor-modal').style.display = 'none';
+    if (!mobileMode) renderer.domElement.requestPointerLock();
   };
 
   document.getElementById('btn-save-char').onclick = () => {
@@ -1053,10 +1042,10 @@ function initGame() {
 
   function openInventory() { renderInventoryGrid(); document.exitPointerLock(); document.getElementById('inv-target-slot').textContent = selectedSlot + 1; document.getElementById('inv-modal').style.display = 'flex'; }
   document.getElementById('open-inv-btn').onclick = openInventory;
-  document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+  document.getElementById('close-inv-btn').onclick = () => { document.getElementById('inv-modal').style.display = 'none'; if (!mobileMode) renderer.domElement.requestPointerLock(); };
   document.getElementById('open-editor-btn').onclick = () => { document.exitPointerLock(); document.getElementById('editor-modal').style.display = 'flex'; prevRenderer.setSize(prevBox.clientWidth || 300, 155); refreshPreviewModel(); };
   document.getElementById('open-settings-btn').onclick = () => { document.exitPointerLock(); document.getElementById('settings-modal').style.display = 'flex'; };
-  document.getElementById('close-settings-btn').onclick = () => { document.getElementById('settings-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); };
+  document.getElementById('close-settings-btn').onclick = () => { document.getElementById('settings-modal').style.display = 'none'; if (!mobileMode) renderer.domElement.requestPointerLock(); };
   document.getElementById('set-dist').oninput = e => { renderDistance = parseInt(e.target.value, 10); document.getElementById('lbl-dist').textContent = renderDistance; scene.fog.near = renderDistance * 0.4; scene.fog.far = renderDistance; lastChunkKey = ''; };
   document.getElementById('btn-download-world').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ mods: Object.fromEntries(worldMods) })], { type: 'application/json' })); a.download = 'cubes2_world.json'; a.click(); };
   document.getElementById('inp-upload-world').onchange = e => { const f = e.target.files.item(0); if (!f) return; const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (d.mods && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'load_world_file', mods: d.mods })); } catch {} }; r.readAsText(f); };
@@ -1064,18 +1053,17 @@ function initGame() {
   document.addEventListener('wheel', e => { if (isAnyModalOpen()) return; selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + hotbar.length) % hotbar.length; renderHotbar(); }, { passive: true });
   function toggleChat() {
     const c = document.getElementById('chat-input');
-    if (c.style.display === 'block') { if (c.value.trim() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chat', text: c.value.trim() })); c.value = ''; c.style.display = 'none'; if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); }
+    if (c.style.display === 'block') { if (c.value.trim() && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'chat', text: c.value.trim() })); c.value = ''; c.style.display = 'none'; if (!isAnyModalOpen() && !mobileMode) renderer.domElement.requestPointerLock(); }
     else { document.exitPointerLock(); c.style.display = 'block'; c.focus(); }
   }
   document.getElementById('open-chat-btn').onclick = toggleChat;
-  renderer.domElement.onclick = () => { if (!isAnyModalOpen()) renderer.domElement.requestPointerLock(); };
+  renderer.domElement.onclick = () => { if (!isAnyModalOpen() && !mobileMode) renderer.domElement.requestPointerLock(); };
   window.addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)); } });
   window.addEventListener('contextmenu', e => e.preventDefault());
 
-
   window.addEventListener('mousedown', e => {
     if (e.button === 0) keys.MouseLeft = true;
-    if (document.pointerLockElement !== renderer.domElement) return;
+    if (!mobileMode && document.pointerLockElement !== renderer.domElement) return;
     if (fishingState) return;
     const item = hotbar.at(selectedSlot);
     const id = item ? item.id : '';
@@ -1120,7 +1108,7 @@ function initGame() {
       return;
     }
 
-       if (e.button === 2 && ROD_TYPES.has(id)) {
+    if (e.button === 2 && ROD_TYPES.has(id)) {
       if (id === 'halibut_harpoon' && !isAuvPlayer()) { showToast('🔒 Халибут-пушка только для Аува!'); return; }
       const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
       if (localBobberMesh) {
@@ -1130,7 +1118,6 @@ function initGame() {
         return;
       }
 
-      // Ищем точку воды/океана/лавы по лучу взгляда
       let bx = playerPos.x + dir.x * 6, by = playerPos.y + 1.0, bz = playerPos.z + dir.z * 6;
       let hitLiquid = null, hitY = -4;
       for (let s = 2; s < 55; s++) {
@@ -1145,7 +1132,6 @@ function initGame() {
       }
       if (!hitLiquid) { showToast('⚠️ Наведите прицел на воду, океан, лаву или пустоту!'); return; }
 
-      // Считаем реальную глубину в блоках воды под поплавком!
       let realDepth = 1;
       for (let dy = 0; dy > -45; dy--) {
         const wb = getBlockAt(Math.round(bx), hitY + dy, Math.round(bz));
@@ -1170,14 +1156,11 @@ function initGame() {
         weight: +(0.5 + Math.random() * 14).toFixed(2)
       };
 
-      // Если это гарпун — запускаем 2D-мини-игру погружения МОМЕНТАЛЬНО!
       if (gearCfg.type === 'harpoon') {
-        document.exitPointerLock();
         startFishingMinigame(gearCfg, catchObj, Math.max(4, realDepth));
         return;
       }
 
-      // Если удочка — кидаем поплавок с пузырьками, а через 2.5 сек стартует поклёвка!
       localBobberMesh = new THREE.Group();
       const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
       const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
@@ -1189,7 +1172,6 @@ function initGame() {
       showToast(`🎣 Заброс: ${item.name} — ждём поклёвку...`);
       return;
     }
-
 
     const hit = getAimHit(); if (!hit) return;
     const gp = hit.object.userData.gridPos || { x: Math.round(hit.object.position.x), y: Math.round(hit.object.position.y), z: Math.round(hit.object.position.z) };
@@ -1217,13 +1199,13 @@ function initGame() {
     if (document.getElementById('chat-input').style.display === 'block') return;
     if (e.code === 'KeyT') { e.preventDefault(); toggleChat(); return; }
     if (e.code === 'KeyB' || e.code === 'KeyI') {
-      if (document.getElementById('inv-modal').style.display === 'flex') { document.getElementById('inv-modal').style.display = 'none'; renderer.domElement.requestPointerLock(); }
+      if (document.getElementById('inv-modal').style.display === 'flex') { document.getElementById('inv-modal').style.display = 'none'; if (!mobileMode) renderer.domElement.requestPointerLock(); }
       else if (!isAnyModalOpen()) openInventory();
       return;
     }
     if (e.code === 'Space' && !e.repeat && playerStats.hasWings && !seatedPos) {
       const now = performance.now();
-      if (!onGround && now - lastSpaceTap < 320) { isFlying = !isFlying; playerVel.y = 0; showToast(isFlying ? '🪽 Полёт включён!' : '🪽 Полёт выключен'); }
+      if ((!onGround || isFlying) && now - lastSpaceTap < 320) { isFlying = !isFlying; playerVel.y = 0; showToast(isFlying ? '🪽 Полёт включён!' : '🪽 Полёт выключен'); }
       lastSpaceTap = now;
     }
     keys[e.code] = true;
@@ -1246,6 +1228,104 @@ function initGame() {
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+  const settingsPanel = document.querySelector('#settings-modal .panel');
+  if (settingsPanel) {
+    const mobBox = document.createElement('div');
+    mobBox.style.cssText = 'margin-bottom:14px;padding:10px;background:#0f172a;border-radius:8px;border:1px solid #334155;';
+    mobBox.innerHTML = '<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;color:#f8fafc;"><input type="checkbox" id="chk-mobile-mode" style="width:18px;height:18px;"><span>📱 <b>Режим для телефонов</b> (кнопки + тап как в Bedrock)</span></label><button id="btn-edit-mobile-hud" class="top-btn" style="width:100%;margin-top:8px;background:#0284c7;">🎛️ Настроить позиции и размер кнопок</button>';
+    settingsPanel.insertBefore(mobBox, document.getElementById('close-settings-btn'));
+  }
+
+  const mobHud = document.createElement('div');
+  mobHud.id = 'mobile-hud';
+  mobHud.style.cssText = `display:${mobileMode ? 'block' : 'none'};position:fixed;inset:0;pointer-events:none;z-index:15;`;
+  mobHud.innerHTML = '<div id="mob-edit-bar" style="display:none;position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:10px;padding:8px 14px;pointer-events:auto;align-items:center;gap:10px;color:#fff;font-size:12px;"><span>Перетащи кнопки • Размер:</span><input type="range" id="mob-btn-scale" min="0.6" max="1.8" step="0.05" value="1.0" style="width:110px;"><button id="mob-edit-done" class="top-btn" style="background:#22c55e;">✅ Сохранить</button></div>' +
+    '<div class="mob-btn" data-mkey="KeyW" style="left:74px;bottom:146px;">⬆️</div>' +
+    '<div class="mob-btn" data-mkey="KeyS" style="left:74px;bottom:34px;">⬇️</div>' +
+    '<div class="mob-btn" data-mkey="KeyA" style="left:18px;bottom:90px;">⬅️</div>' +
+    '<div class="mob-btn" data-mkey="KeyD" style="left:130px;bottom:90px;">➡️</div>' +
+    '<div class="mob-btn" data-mkey="Space" style="right:24px;bottom:34px;background:rgba(34,197,94,0.7);">⏫</div>' +
+    '<div class="mob-btn" data-mkey="KeyC" style="right:96px;bottom:34px;background:rgba(100,116,139,0.7);">⏬</div>' +
+    '<div class="mob-btn" data-mact="lmb" style="right:96px;bottom:98px;background:rgba(239,68,68,0.78);">⛏️</div>' +
+    '<div class="mob-btn" data-mact="rmb" style="right:24px;bottom:98px;background:rgba(59,130,246,0.78);">🧱</div>' +
+    '<div class="mob-btn" data-mkey="KeyE" style="right:96px;bottom:162px;background:rgba(245,158,11,0.78);">E</div>' +
+    '<div class="mob-btn" data-mkey="KeyR" style="right:24px;bottom:162px;background:rgba(168,85,247,0.78);">R</div>';
+  document.body.appendChild(mobHud);
+
+  const mobStyle = document.createElement('style');
+  mobStyle.textContent = '.mob-btn{position:fixed;width:54px;height:54px;border-radius:14px;background:rgba(15,23,42,0.68);border:2px solid rgba(255,255,255,0.45);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none;touch-action:none;transform-origin:center;}';
+  document.head.appendChild(mobStyle);
+
+  const chkMobile = document.getElementById('chk-mobile-mode');
+  if (chkMobile) {
+    chkMobile.checked = mobileMode;
+    chkMobile.onchange = () => { mobileMode = chkMobile.checked; localStorage.setItem('cubes2_mobile', mobileMode ? '1' : '0'); mobHud.style.display = mobileMode ? 'block' : 'none'; };
+  }
+  function saveMobileLayout() {
+    const layout = {};
+    document.querySelectorAll('.mob-btn').forEach((btn, idx) => { layout[idx] = { left: btn.style.left, top: btn.style.top, scale: btn.dataset.scale || '1' }; });
+    localStorage.setItem('cubes2_mob_layout', JSON.stringify(layout));
+  }
+  try {
+    const savedLay = JSON.parse(localStorage.getItem('cubes2_mob_layout') || '{}');
+    document.querySelectorAll('.mob-btn').forEach((btn, idx) => {
+      const it = savedLay[idx]; if (!it) return;
+      if (it.left) { btn.style.left = it.left; btn.style.right = 'auto'; }
+      if (it.top) { btn.style.top = it.top; btn.style.bottom = 'auto'; }
+      if (it.scale) { btn.dataset.scale = it.scale; btn.style.transform = `scale(${it.scale})`; }
+    });
+  } catch {}
+
+  const editBtn = document.getElementById('btn-edit-mobile-hud');
+  if (editBtn) editBtn.onclick = () => { mobileMode = true; if (chkMobile) chkMobile.checked = true; mobHud.style.display = 'block'; mobileEditMode = true; document.getElementById('settings-modal').style.display = 'none'; document.getElementById('mob-edit-bar').style.display = 'flex'; };
+  document.getElementById('mob-btn-scale').oninput = e => { if (!activeMobBtn) return; activeMobBtn.dataset.scale = e.target.value; activeMobBtn.style.transform = `scale(${e.target.value})`; saveMobileLayout(); };
+  document.getElementById('mob-edit-done').onclick = () => { mobileEditMode = false; document.getElementById('mob-edit-bar').style.display = 'none'; saveMobileLayout(); showToast('✅ Раскладка кнопок сохранена!'); };
+
+  document.querySelectorAll('.mob-btn').forEach(btn => {
+    let dragOffX = 0, dragOffY = 0, dragging = false;
+    btn.addEventListener('pointerdown', ev => {
+      ev.stopPropagation();
+      if (mobileEditMode) { activeMobBtn = btn; document.getElementById('mob-btn-scale').value = btn.dataset.scale || '1'; const r = btn.getBoundingClientRect(); dragOffX = ev.clientX - r.left; dragOffY = ev.clientY - r.top; dragging = true; return; }
+      if (btn.dataset.mkey) { keys[btn.dataset.mkey] = true; if (btn.dataset.mkey === 'KeyR' || btn.dataset.mkey === 'KeyE') window.dispatchEvent(new KeyboardEvent('keydown', { code: btn.dataset.mkey })); }
+      else if (btn.dataset.mact === 'lmb') { keys.MouseLeft = true; window.dispatchEvent(new MouseEvent('mousedown', { button: 0 })); }
+      else if (btn.dataset.mact === 'rmb') { window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })); }
+    });
+    window.addEventListener('pointermove', ev => {
+      if (!dragging || !mobileEditMode) return;
+      btn.style.left = `${Math.max(0, Math.min(window.innerWidth - 54, ev.clientX - dragOffX))}px`;
+      btn.style.top = `${Math.max(0, Math.min(window.innerHeight - 54, ev.clientY - dragOffY))}px`;
+      btn.style.right = 'auto'; btn.style.bottom = 'auto';
+    });
+    window.addEventListener('pointerup', () => {
+      if (dragging) { dragging = false; saveMobileLayout(); return; }
+      if (btn.dataset.mkey) keys[btn.dataset.mkey] = false;
+      if (btn.dataset.mact === 'lmb') keys.MouseLeft = false;
+    });
+  });
+
+  let lookTouchId = null, lastTouchX = 0, lastTouchY = 0, touchStartTime = 0, touchMoved = false;
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (!mobileMode || mobileEditMode || isAnyModalOpen()) return;
+    const t = e.changedTouches.item(0); lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; touchStartTime = performance.now(); touchMoved = false;
+  }, { passive: true });
+  renderer.domElement.addEventListener('touchmove', e => {
+    if (!mobileMode || mobileEditMode || lookTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches.item(i);
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY;
+        if (Math.hypot(dx, dy) > 4) touchMoved = true;
+        yaw -= dx * 0.005; pitch = Math.max(-1.5, Math.min(1.5, pitch - dy * 0.005)); lastTouchX = t.clientX; lastTouchY = t.clientY;
+      }
+    }
+  }, { passive: true });
+  renderer.domElement.addEventListener('touchend', e => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches.item(i);
+      if (t.identifier === lookTouchId) { lookTouchId = null; if (!touchMoved && (performance.now() - touchStartTime) < 250 && !fishingState) window.dispatchEvent(new MouseEvent('mousedown', { button: 2 })); }
+    }
+  });
+
   let lastT = performance.now(), syncT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
@@ -1267,12 +1347,9 @@ function initGame() {
     if (localBobberMesh) {
       const ud = localBobberMesh.userData;
       localBobberMesh.position.y = ud.baseY + Math.sin(now * 0.006) * 0.08;
-            if (ud.biteTimer > 0) {
+      if (ud.biteTimer > 0) {
         ud.biteTimer -= dt;
-        if (ud.biteTimer <= 0 && !fishingState) {
-          document.exitPointerLock();
-          startFishingMinigame(ud.gearCfg, ud.catchObj, ud.realDepth);
-        }
+        if (ud.biteTimer <= 0 && !fishingState) startFishingMinigame(ud.gearCfg, ud.catchObj, ud.realDepth);
       }
       const tipPos = new THREE.Vector3();
       (handHarpoon.visible ? hpHead : (handHalibut.visible ? halSpear : rodTip)).getWorldPosition(tipPos);
