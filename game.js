@@ -156,26 +156,11 @@ function initGame() {
   const waterParticles = new Array(0);
 
   let swordSwing = 0;
-  const TRANSPARENT_TYPES = new Set(['water', 'saltwater', 'lava', 'lamp', 'ship_harpoon', 'glass', 'slime', 'balloon']);
-  const faceGeoCache = {};
-  function getCulledBoxGeometry(mask) {
-    if (faceGeoCache[mask]) return faceGeoCache[mask];
-    const g = new THREE.BoxGeometry(1, 1, 1);
-    const origIdx = g.index.array;
-    const keepIdx = new Array(0);
-    g.clearGroups();
-    for (let f = 0; f < 6; f++) {
-      if (mask & (1 << f)) {
-        const start = keepIdx.length;
-        const base = f * 6;
-        for (let i = 0; i < 6; i++) keepIdx.push(origIdx[base + i]);
-        g.addGroup(start, 6, f);
-      }
-    }
-    g.setIndex(keepIdx);
-    faceGeoCache[mask] = g;
-    return g;
-  }
+  const NON_OCCLUDING_TYPES = new Set([
+    'water', 'saltwater', 'lava', 'lamp', 'ship_harpoon',
+    'glass', 'slime', 'balloon', 'bearing'
+  ]);
+  const rotatingBlockKeys = new Set();
 
   const worldMods = new Map();
   const blockMeshes = new Map();
@@ -197,15 +182,21 @@ function initGame() {
     if (worldMods.has(k)) return worldMods.get(k);
     return getBaseBlock(x, y, z);
   }
-   function computeFaceMask(x, y, z, bType) {
-    const isWater = (bType === 'water' || bType === 'saltwater');
+  function computeFaceMask(x, y, z, bType) {
+    const isLiquid = (bType === 'water' || bType === 'saltwater' || bType === 'lava');
     const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
     let mask = 0;
     for (let i = 0; i < 6; i++) {
-      const nb = getBlockAt(x + dirs[i][0], y + dirs[i][1], z + dirs[i][2]);
-      if (!nb) mask |= (1 << i);
-      else if (isWater && (nb.type === 'water' || nb.type === 'saltwater')) continue;
-      else if (TRANSPARENT_TYPES.has(nb.type)) mask |= (1 << i);
+      const nx = x + dirs[i][0], ny = y + dirs[i][1], nz = z + dirs[i][2];
+      const nk = `${nx},${ny},${nz}`;
+      const nb = getBlockAt(nx, ny, nz);
+      if (!nb || rotatingBlockKeys.has(nk)) {
+        mask |= (1 << i);
+      } else if (isLiquid && nb.type === bType) {
+        continue;
+      } else if (NON_OCCLUDING_TYPES.has(nb.type)) {
+        mask |= (1 << i);
+      }
     }
     return mask;
   }
@@ -304,7 +295,8 @@ function initGame() {
           calcTerrainH(x + 2, z), calcTerrainH(x - 2, z),
           calcTerrainH(x, z + 2), calcTerrainH(x, z - 2)
         );
-        const yFrom = Math.min(h - 2, minN);
+        const isWorldEdge = (Math.abs(x) >= 499 || Math.abs(z) >= 499);
+        const yFrom = isWorldEdge ? -26 : Math.min(h - 3, minN);
         for (let y = yFrom; y <= topY; y++) {
           const k = `${x},${y},${z}`;
           if (!worldMods.has(k)) syncBlockMesh(x, y, z);
