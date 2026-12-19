@@ -854,14 +854,26 @@ function initGame() {
     return b && b.type !== 'water' && b.type !== 'saltwater' && b.type !== 'lava';
   }
 
+   function getEffectiveScale(app, baseScale) {
+    const a = app || getCurrentAppearance();
+    const heightMult = ((a.lh || 1.0) * 0.72 + (a.th || 1.0) * 0.52 + 0.74) / 1.98;
+    const widthMult = Math.max(a.tw || 1.0, a.lw || 1.0, a.hw || 1.0);
+    return {
+      hScale: baseScale * heightMult,
+      rScale: baseScale * (0.7 + 0.3 * widthMult)
+    };
+  }
+
   function boxCollides(px, py, pz) {
-    const s = playerStats.scale, r = 0.32 * s, h = 1.85 * s;
+    const eff = getEffectiveScale(null, playerStats.scale);
+    const r = 0.32 * eff.rScale, h = 1.85 * eff.hScale;
     for (let bx = Math.floor(px - r + 0.5); bx <= Math.floor(px + r + 0.5); bx++)
       for (let by = Math.floor(py + 0.05 + 0.5); by <= Math.floor(py + h + 0.5); by++)
         for (let bz = Math.floor(pz - r + 0.5); bz <= Math.floor(pz + r + 0.5); bz++)
           if (isSolid(bx, by, bz)) return true;
     return false;
   }
+
   
   let joyX = 0, joyY = 0;
   let lastDriveSend = '';
@@ -995,8 +1007,11 @@ function initGame() {
       updateEditorLabels(); refreshPreviewModel();
     };
   });
-  function updateEditorLabels() {
+   function updateEditorLabels() {
     ['hp','spd','jmp','scl','tw','th','td','aw','ah','ad','lw','lh','ld','hw','hd','chest'].forEach(k => document.getElementById(`lbl-${k}`).textContent = document.getElementById(`ed-${k}`).value);
+    const baseScl = parseFloat(document.getElementById('ed-scl').value) || 1.0;
+    const eff = getEffectiveScale(null, baseScl);
+    document.getElementById('lbl-scl').textContent = `${baseScl} (итог: ${eff.hScale.toFixed(2)}x)`;
   }
   ['ed-skin','ed-haircol','ed-shirt','ed-pants','ed-hp','ed-spd','ed-jmp','ed-scl','ed-tw','ed-th','ed-td','ed-aw','ed-ah','ed-ad','ed-lw','ed-lh','ed-ld','ed-hw','ed-hd','ed-chest'].forEach(id => {
     document.getElementById(id).oninput = () => { updateEditorLabels(); refreshPreviewModel(); };
@@ -1416,7 +1431,8 @@ function initGame() {
     updateFishingMinigame(dt);
     updatePhysics(dt, now);
     updateTerrainAroundPlayer();
-    camera.position.set(playerPos.x, playerPos.y + 1.65 * playerStats.scale, playerPos.z);
+    camera.position.set(playerPos.x, playerPos.y + 1.65 * playerStats.scale, playerPos.z);    const effCam = getEffectiveScale(null, playerStats.scale);
+    camera.position.set(playerPos.x, playerPos.y + 1.65 * effCam.hScale, playerPos.z);
     camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
     remotePlayers.forEach(rp => {
       rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 12)); rp.mesh.rotation.y = rp.targetYaw;
