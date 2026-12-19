@@ -161,6 +161,25 @@ function initGame() {
     'glass', 'slime', 'balloon', 'bearing'
   ]);
   const rotatingBlockKeys = new Set();
+  const faceGeoCache = {};
+  function getCulledBoxGeometry(mask) {
+    if (faceGeoCache[mask]) return faceGeoCache[mask];
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    const origIdx = g.index.array;
+    const keepIdx = new Array(0);
+    g.clearGroups();
+    for (let f = 0; f < 6; f++) {
+      if (mask & (1 << f)) {
+        const start = keepIdx.length;
+        const base = f * 6;
+        for (let i = 0; i < 6; i++) keepIdx.push(origIdx[base + i]);
+        g.addGroup(start, 6, f);
+      }
+    }
+    g.setIndex(keepIdx);
+    faceGeoCache[mask] = g;
+    return g;
+  }
 
   const worldMods = new Map();
   const blockMeshes = new Map();
